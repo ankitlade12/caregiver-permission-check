@@ -33,6 +33,14 @@ function element(tag, text, className) {
   return node;
 }
 
+function phrase(tag, text, className) {
+  const node = element(tag, undefined, className);
+  for (const part of text.split(/(\S*\w-\w\S*)/)) {
+    node.append(/\w-\w/.test(part) ? element("span", part, "nowrap") : part);
+  }
+  return node;
+}
+
 function dateLabel(day) {
   return new Intl.DateTimeFormat("en-US", {
     month: "long", day: "numeric", year: "numeric", timeZone: "UTC",
@@ -146,7 +154,7 @@ function renderTask(task, open, changedLabel) {
   article.setAttribute("aria-labelledby", "title-" + task.id);
   const top = element("div", undefined, "row-top");
   const heading = element("div");
-  const title = element("h4", task.title);
+  const title = phrase("h4", task.title);
   title.id = "title-" + task.id;
   heading.append(title);
   if (kindLabels[task.kind]) heading.append(element("span", kindLabels[task.kind], "kind"));
@@ -163,7 +171,7 @@ function renderTask(task, open, changedLabel) {
     article.append(nearMiss);
   }
   if (task.status !== "covered") {
-    article.append(element("p", task.fix.text, "reason"), element("p", "Next step: " + task.next_step, "reason"));
+    article.append(element("p", task.fix.text, "reason"), phrase("p", "Next step: " + task.next_step, "reason"));
   }
   const actions = element("div", undefined, "row-actions");
   const toggle = element("button", "Why?", "why");
