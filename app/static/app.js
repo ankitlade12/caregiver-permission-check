@@ -189,8 +189,8 @@ function renderPerson(person) {
   input.checked = person.available;
   input.addEventListener("change", async () => {
     const available = input.checked;
-    const changed = await save("availability", {id: person.id, available}, byId("load-error"),
-      person.name + " is " + (available ? "available" : "unavailable") + ".");
+    const changed = await save("availability", {id: person.id, available}, byId("people-error"),
+      person.name + " is now " + (available ? "available" : "unavailable") + ".");
     if (!changed) input.checked = person.available;
     byId(input.id).focus({preventScroll: true});
   });
@@ -209,6 +209,15 @@ function showError(target, text) {
   target.hidden = !text;
 }
 
+function clearErrors() {
+  for (const id of ["load-error", "people-error", "edit-error", "reset-error"]) showError(byId(id), "");
+}
+
+function showSaved(text) {
+  byId("saved").textContent = text;
+  byId("saved").hidden = !text;
+}
+
 async function load() {
   byId("retry").hidden = true;
   showError(byId("load-error"), "");
@@ -216,6 +225,7 @@ async function load() {
   try {
     state = await request("state");
     changedFrom = new Map();
+    clearErrors();
     render();
   } catch (error) {
     showError(byId("load-error"), "The binder could not be opened. Check that the local server is running and try again.");
@@ -248,12 +258,15 @@ async function save(path, data, errorArea, message) {
     state = await request(path, data);
     const moved = state.tasks.filter((task) => before.has(task.id) && before.get(task.id).status !== task.status);
     changedFrom = new Map(moved.map((task) => [task.id, before.get(task.id).label]));
+    clearErrors();
+    showSaved(message);
     render();
     const changes = moved.map((task) => task.title + " is now " + badgeText(task));
     byId("announcement").textContent = [message, coverageSummary().text,
       changes.length ? "Changed: " + changes.join("; ") + "." : "No task changed status."].join(" ");
     return true;
   } catch (error) {
+    showSaved("");
     if (error.status === 409 || error.status === 412) {
       await refreshConflict(errorArea);
     } else {
@@ -304,7 +317,8 @@ form.addEventListener("submit", async (event) => {
   event.preventDefault();
   const values = Object.fromEntries(new FormData(form));
   values.end = values.end || null;
-  if (await save("record", values, byId("edit-error"), "Family record saved.")) byId("editor").close();
+  const saved = "Saved " + form.elements.id.selectedOptions[0].textContent + ".";
+  if (await save("record", values, byId("edit-error"), saved)) byId("editor").close();
 });
 byId("cancel").addEventListener("click", () => byId("editor").close());
 byId("reset").addEventListener("click", () => {
@@ -313,7 +327,7 @@ byId("reset").addEventListener("click", () => {
 });
 byId("keep").addEventListener("click", () => byId("reset-dialog").close());
 byId("confirm-reset").addEventListener("click", async () => {
-  if (await save("reset", {}, byId("reset-error"), "Demo restored.")) byId("reset-dialog").close();
+  if (await save("reset", {}, byId("reset-error"), "Demo restored to the starting records.")) byId("reset-dialog").close();
 });
 document.querySelectorAll("dialog").forEach((dialog) => {
   dialog.addEventListener("cancel", (event) => { if (saving) event.preventDefault(); });
