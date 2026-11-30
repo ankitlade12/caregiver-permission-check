@@ -16,3 +16,7 @@ November 30, 2026. This records how each finding in [zoom_out_report.md](zoom_ou
 | 10 | Nit | Dead branches are not named | **Fixed.** The design note names the four branches removed in ticket 04. |
 
 Stages 6 to 9 had not run when this was written. The decision on them is recorded with ticket 02.
+
+## Later stages
+
+The user chose on November 30 to stop at Stage 5. The design was already built, tested and committed, and every Stage 5 finding was fixed or contested in writing. The Matt Pocock two-axis code review of the finished branch, against the spec and the coding standards, takes the place of Stages 6 to 9.
