@@ -57,7 +57,7 @@ Nothing in the page changes Frank's capacity; the review rejected a capacity con
 The fact changes the way availability does, by editing the family's data. The tests change it the same way.
 
 **The graph must be complete.** `IN` on a missing list returns null, and a missing relationship drops a row from the coverage query. So an incomplete graph would show a row as covered, or hide it, without any error. The store therefore checks the graph's shape whenever it seeds or opens one:
-- every authority has `checks` and `time_limited`, exactly one `GRANTED_BY` and exactly one primary source;
+- every authority has `checks` naming only checks the coverage query knows, `time_limited`, exactly one `GRANTED_BY` carrying `in_advance`, exactly one primary source, and a `conflict_note` if it checks for one form on file;
 - every task has exactly one `REQUIRES` and one `AT`;
 - there is one subject, with a recorded capacity.
 

@@ -302,6 +302,34 @@ class RuleTests(unittest.TestCase):
         self.assertIn("medicare-claims", str(refused.exception))
         self.assertIn("reset", str(refused.exception))
 
+    def test_store_refuses_rule_data_the_queries_would_misread(self):
+        self.store.close()
+        db = relate.connect(str(self.path))
+        db.execute("MATCH (:Authority {id:'irs-incapacity'})-[g:GRANTED_BY]->() REMOVE g.in_advance")
+        db.execute("MATCH (a:Authority {id:'ssa-claim'}) SET a.checks = ['qualifcation']")
+        db.execute("MATCH (a:Authority {id:'va-information'}) REMOVE a.conflict_note")
+        db.close()
+        with self.assertRaises(ValueError) as refused:
+            Store(self.path)
+        for identifier in ("irs-incapacity", "ssa-claim", "va-information"):
+            self.assertIn(identifier, str(refused.exception))
+        self.assertNotIn("irs-capable", str(refused.exception))
+
+    def test_seed_refuses_to_publish_incomplete_rule_data(self):
+        from unittest import mock
+        import app.store
+
+        with tempfile.TemporaryDirectory() as directory:
+            graph = Path(directory)
+            script = (app.store.GRAPH / "seed.cypher").read_text()
+            granted = "(auth)-[:GRANTED_BY {in_advance: true}]->(subject)"
+            (graph / "seed.cypher").write_text(script.replace(granted, "(auth)-[:GRANTED_BY]->(subject)", 1))
+            target = graph / "rebuilt.rl"
+            with mock.patch.object(app.store, "GRAPH", graph), self.assertRaises(ValueError) as refused:
+                seed(target)
+            self.assertIn("ssa-planning", str(refused.exception))
+            self.assertFalse(target.exists())
+
     def test_page_reads_only_fields_the_store_provides(self):
         state = self.store.state()
         task_fields = {"id", "title", "agency", "kind", "status", "reason", "authority", "fix",

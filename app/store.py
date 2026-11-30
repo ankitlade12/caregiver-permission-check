@@ -16,10 +16,12 @@ NEAR_MISS = (GRAPH / "near_miss.cypher").read_text()
 SHAPE_CHECKS = (
     """MATCH (a:Authority)
        OPTIONAL MATCH (a)-[g:GRANTED_BY]->()
-       WITH a, count(g) AS grants
+       WITH a, count(g) AS grants, count(g.in_advance) AS timings
        OPTIONAL MATCH (a)-[c:CITES {primary: true}]->(:Source)
-       WITH a, grants, count(c) AS primaries
-       WHERE a.checks IS NULL OR a.time_limited IS NULL OR grants <> 1 OR primaries <> 1
+       WITH a, grants, timings, count(c) AS primaries
+       WHERE a.checks IS NULL OR a.time_limited IS NULL OR grants <> 1 OR timings <> 1 OR primaries <> 1
+          OR any(check IN a.checks WHERE NOT check IN ['qualification', 'bundle', 'one-on-file'])
+          OR ('one-on-file' IN a.checks AND a.conflict_note IS NULL)
        RETURN a.id AS id ORDER BY id""",
     """MATCH (t:Task)
        OPTIONAL MATCH (t)-[n:REQUIRES]->(:Authority)

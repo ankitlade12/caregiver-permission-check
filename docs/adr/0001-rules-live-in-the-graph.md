@@ -5,7 +5,7 @@ The facts were already in the graph, but which rule applied to which task was de
 - a rank on the task that asks about one;
 - who can grant each permission, through a `GRANTED_BY` relationship to the subject or the agency.
 
-The store refuses any graph that lacks this data. A judge can now query the rules in Relate, and no code names a specific task.
+The store refuses any graph in which an authority lacks this data or lists a check the queries do not know. A rank is optional, so the store cannot tell a missing one from none. A judge can now query the rules in Relate, and no code names a specific task.
 
 ## Considered options
 
