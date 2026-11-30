@@ -327,6 +327,13 @@ class RuleTests(unittest.TestCase):
         self.assertIsNone(missing["title"])
         self.assertEqual((missing["status"], missing["text"]), ("gap", "There is no matching family record."))
 
+    def test_records_follow_the_page_order(self):
+        records = self.store.state()["records"]
+        self.assertEqual([record["id"] for record in records], [
+            "ssa-payments", "ssa-planning", "ssa-claim", "medicare-claims", "va-information",
+            "va-claim", "va-payments", "irs-information", "irs-capable", "irs-incapacity"])
+        self.assertEqual(records[0]["agency"], "Social Security")
+
     def test_future_preference_cannot_explain_current_appointment_gap(self):
         self.change("ssa-planning", "valid_from", "2026-12-01")
         self.store.availability("maya", False)

@@ -190,10 +190,11 @@ class Store:
             p.available AS available,p.subject AS subject,p.capacity AS capacity ORDER BY p.id
         """).data()
         records = self._db.execute("""
-            MATCH (r:Record)-[:NAMES]->(p:Person), (r)-[:GRANTS]->(a:Authority)-[:ISSUED_BY]->(ag:Agency)
+            MATCH (r:Record)-[:NAMES]->(p:Person), (r)-[:GRANTS]->(a:Authority)-[:ISSUED_BY]->(ag:Agency),
+                  (t:Task)-[:REQUIRES]->(a)
             RETURN r.id AS id,r.name AS title,p.id AS person,r.status AS status,
             r.valid_to AS end,r.valid_from AS start,r.duration AS duration,
-            a.time_limited AS time_limited, ag.name AS agency ORDER BY r.id,p.id
+            a.time_limited AS time_limited, ag.name AS agency ORDER BY t.position,r.id,p.id
         """).data()
         return {"day": tasks[0]["day"], "people": people, "records": records, "tasks": tasks}
 

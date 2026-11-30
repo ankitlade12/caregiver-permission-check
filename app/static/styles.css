@@ -103,3 +103,6 @@ select,input[type=date]{display:block;width:100%;margin:.3rem 0;padding:.65rem;b
 @media(min-width:921px) and (min-height:640px){aside{position:sticky;top:1.5rem}}
 .saved{margin-top:.55rem;color:var(--forest);font-weight:600;font-size:.9rem}
 .people-panel [role=alert]{margin-top:.6rem;padding-bottom:0;font-size:.9rem}
+.record{position:relative}
+.edit-record{float:right;margin:0 0 .3rem .8rem}
+.record-start{margin:.25rem 0 0;color:var(--soft);font-size:.86rem}

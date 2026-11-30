@@ -35,7 +35,7 @@ function element(tag, text, className) {
 
 function dateLabel(day) {
   return new Intl.DateTimeFormat("en-US", {
-    month: "short", day: "numeric", year: "numeric", timeZone: "UTC",
+    month: "long", day: "numeric", year: "numeric", timeZone: "UTC",
   }).format(new Date(day + "T00:00:00Z"));
 }
 
@@ -88,9 +88,17 @@ function step(label, ...content) {
   return item;
 }
 
-function recordStep(item) {
+function recordStep(item, task) {
   const record = element("div", undefined, "record");
   record.dataset.status = item.status;
+  if (item.record) {
+    const edit = element("button", "Edit this record", "plain edit-record");
+    edit.type = "button";
+    edit.dataset.record = item.record;
+    edit.setAttribute("aria-label", "Edit " + item.title + " for " + task.title);
+    edit.addEventListener("click", () => openEditor(item.record, {element: edit, task: task.id, record: item.record}));
+    record.append(edit);
+  }
   if (item.title) {
     record.append(element("p", item.title, "record-title"));
     const holder = element("p", "Names " + item.person + " · ", "record-holder");
@@ -114,7 +122,7 @@ function explain(task) {
     step("Task", element("p", task.title + " · " + task.agency)),
     step("Requires", element("p", task.authority, "record-title"), element("p", task.fix.text)),
     step(task.evidence.length > 1 ? "Records in your binder" : "Record in your binder",
-      ...task.evidence.map(recordStep)),
+      ...task.evidence.map((item) => recordStep(item, task))),
   );
   if (task.near_miss) {
     const branch = element("div", undefined, "branch");
@@ -343,26 +351,50 @@ function populateRecord() {
   form.elements.person.value = record.person;
   form.elements.status.value = record.status;
   form.elements.end.value = record.end || "";
+  form.elements.end.min = record.start || "";
+  byId("record-start").textContent = record.start ? "Started " + dateLabel(record.start) + "." : "No start date recorded.";
   byId("open-ended").checked = false;
   updateDuration();
   showError(byId("edit-error"), "");
 }
 
-byId("edit").addEventListener("click", () => {
-  form.elements.id.replaceChildren(...state.records.map((record) => new Option(record.title, record.id)));
+function recordOptions() {
+  const people = new Map(state.people.map((person) => [person.id, person.name]));
+  const groups = new Map();
+  for (const record of state.records) {
+    if (!groups.has(record.agency)) groups.set(record.agency, Object.assign(document.createElement("optgroup"), {label: record.agency}));
+    groups.get(record.agency).append(new Option(record.title + " — " + people.get(record.person), record.id));
+  }
+  return [...groups.values()];
+}
+
+let returnTo = null;
+
+function openEditor(recordId, origin) {
+  returnTo = origin;
+  form.elements.id.replaceChildren(...recordOptions());
   form.elements.person.replaceChildren(...state.people.filter((person) => !person.subject).map((person) => new Option(person.name, person.id)));
+  form.elements.id.value = recordId || state.records[0].id;
   populateRecord();
   byId("editor").showModal();
+}
+
+byId("edit").addEventListener("click", () => openEditor(null, null));
+byId("editor").addEventListener("close", () => {
+  if (!returnTo || document.contains(returnTo.element)) return;
+  const replacement = document.querySelector("#evidence-" + returnTo.task + " [data-record='" + returnTo.record + "']");
+  if (replacement) replacement.focus();
 });
 form.elements.id.addEventListener("change", populateRecord);
 form.elements.end.addEventListener("input", updateDuration);
+form.addEventListener("input", () => showError(byId("edit-error"), ""));
 form.addEventListener("submit", async (event) => {
   event.preventDefault();
   const values = Object.fromEntries(new FormData(form));
   values.end = values.end || null;
   values.open_ended = byId("open-ended").checked;
-  const saved = "Saved " + form.elements.id.selectedOptions[0].textContent + ".";
-  if (await save("record", values, byId("edit-error"), saved)) byId("editor").close();
+  const record = state.records.find((item) => item.id === values.id);
+  if (await save("record", values, byId("edit-error"), "Saved " + record.title + ".")) byId("editor").close();
 });
 byId("cancel").addEventListener("click", () => byId("editor").close());
 byId("reset").addEventListener("click", () => {

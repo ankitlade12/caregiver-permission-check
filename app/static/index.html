@@ -52,7 +52,8 @@
     <form id="record-form">
       <h2 id="editor-title">Edit a family record</h2>
       <p>Changes apply to Frank’s fictional family records.</p>
-      <label>Family record<select name="id" required></select></label>
+      <label>Family record<select name="id" required aria-describedby="record-start"></select></label>
+      <p class="record-start" id="record-start"></p>
       <label>Named person<select name="person" required></select></label>
       <label>Record status<select name="status"><option value="active">Active</option><option value="ended">Ended</option><option value="revoked">Revoked</option></select></label>
       <label>End date<input type="date" name="end" aria-describedby="date-hint"></label>
