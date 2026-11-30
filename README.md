@@ -37,7 +37,7 @@ Options: `--port 8090` picks another local port, and `--store /path/to/demo.rl` 
 
 If the server reports that the working copy "does not match the current demo", the copy was made before the graph's structure last changed. Stop the server and run `.venv/bin/python -m app.server reset` to replace it with the shipped records.
 
-[Watch the 90-second narrated walkthrough](demo/walkthrough.mp4).
+[Watch the 66-second narrated walkthrough](demo/walkthrough.mp4).
 
 ## What the page shows
 
@@ -131,4 +131,4 @@ The app uses the Relate Python binding 1.4.0, the Python standard library, HTML,
 
 AI coding assistants did a significant share of the work. Codex and Claude Code both assisted with the engineering review, implementation, tests and walkthrough. Development also used Matt Pocock's engineering skills, EGM, UB Mode, Impeccable, Headroom and TokenEconomizer.
 
-Browser checks use Playwright. The local video uses screen captures of the running app, macOS synthesized narration and FFmpeg. Where each rule comes from, and its scope, is recorded in the [engineering review](reviews/consolidated_review_report.md).
+Browser checks use Playwright. The video is screen captures of the running app with macOS synthesized narration, put together with FFmpeg. [demo/record_walkthrough.py](demo/record_walkthrough.py) re-records it; it is optional and needs macOS, FFmpeg and Playwright. Where each rule comes from, and its scope, is recorded in the [engineering review](reviews/consolidated_review_report.md).

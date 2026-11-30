@@ -198,7 +198,7 @@ The concept complies with the [official rules](https://relate.devpost.com/rules)
 - [x] README covering the use case, how and why we use Relate, the storage mode, setup steps and where the data lives.
 - [x] A persistent Relate store in the repository that judges can inspect.
 - [x] Working code with Relate actually running.
-- [ ] Demo video of at most two minutes, viewable without a login. A 90-second local video exists. It must be re-recorded on the final UI and uploaded.
+- [ ] Demo video of at most two minutes, viewable without a login. A 66-second video of the final UI is in demo/walkthrough.mp4. It still needs uploading.
 - [x] A statement of the Relate capabilities, third party tools and AI tools used, including any significant AI assistance.
 - [x] Fictional data only. The rules say not to use sensitive, regulated or production data.
 - [ ] Team of one to four, each person on one team only. Check every member against the exclusions for Neo4j staff, government agency staff and their households.
