@@ -31,7 +31,7 @@ def copy_baseline(path):
 
 
 @contextmanager
-def working_store(path, *, create=True):
+def working_store(path, *, create=True, reset=False):
     """Keep a single owner while the app is serving or resetting this copy."""
     from app.store import Store
     import fcntl
@@ -47,7 +47,7 @@ def working_store(path, *, create=True):
             fcntl.flock(lock, fcntl.LOCK_EX | fcntl.LOCK_NB)
         except BlockingIOError as error:
             raise ValueError("Close the running app before reopening this working file.") from error
-        if not path.exists():
+        if reset or not path.exists():
             copy_baseline(path)
         session = Session(path, Store(path))
         try:
@@ -143,7 +143,7 @@ class Application:
 
 def main():
     parser = argparse.ArgumentParser(description=__doc__)
-    parser.add_argument("action", choices=["serve", "inspect", "seed"], nargs="?", default="serve")
+    parser.add_argument("action", choices=["serve", "inspect", "seed", "reset"], nargs="?", default="serve")
     parser.add_argument("--store", type=Path, default=WORKING)
     parser.add_argument("--port", type=int, default=8080)
     args = parser.parse_args()
@@ -155,6 +155,10 @@ def main():
         seed(args.store)
         return
     try:
+        if args.action == "reset":
+            with working_store(args.store, reset=True):
+                print(f"Reset {args.store} to the shipped records.")
+            return
         with working_store(args.store, create=args.action == "serve") as session:
             if args.action == "inspect":
                 print(json.dumps(session.store.state(), indent=2, ensure_ascii=False))

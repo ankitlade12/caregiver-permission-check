@@ -13,6 +13,33 @@ COVERAGE = (GRAPH / "queries.cypher").read_text()
 NEAR_MISS = (GRAPH / "near_miss.cypher").read_text()
 
 
+SHAPE_CHECKS = (
+    """MATCH (a:Authority)
+       OPTIONAL MATCH (a)-[g:GRANTED_BY]->()
+       WITH a, count(g) AS grants
+       OPTIONAL MATCH (a)-[c:CITES {primary: true}]->(:Source)
+       WITH a, grants, count(c) AS primaries
+       WHERE a.checks IS NULL OR a.time_limited IS NULL OR grants <> 1 OR primaries <> 1
+       RETURN a.id AS id ORDER BY id""",
+    """MATCH (t:Task)
+       OPTIONAL MATCH (t)-[n:REQUIRES]->(:Authority)
+       WITH t, count(n) AS needs
+       OPTIONAL MATCH (t)-[w:AT]->(:Agency)
+       WITH t, needs, count(w) AS places
+       WHERE needs <> 1 OR places <> 1
+       RETURN t.id AS id ORDER BY id""",
+    """MATCH (p:Person {subject: true})
+       WITH count(p) AS subjects, collect(p.capacity) AS capacities
+       WHERE subjects <> 1 OR size(capacities) <> 1
+       RETURN 'the subject and their recorded capacity' AS id""",
+)
+
+
+def incomplete(db):
+    """What lacks the structure the queries rely on; empty when the graph is complete."""
+    return [row["id"] for query in SHAPE_CHECKS for row in db.execute(query).data()]
+
+
 def seed(path):
     """Publish a complete new single-file graph without replacing existing data."""
     path = Path(path)
@@ -32,6 +59,9 @@ def seed(path):
                     statement.clear()
             if statement:
                 raise ValueError("The final seed statement requires a semicolon.")
+            missing = incomplete(db)
+            if missing:
+                raise ValueError("The seed leaves rule data missing for: " + ", ".join(missing))
             db.commit()
         finally:
             db.close()
@@ -63,7 +93,7 @@ FIXES = {
     "sign-in-advance": "{subject} signs this ahead of time. {basis} {subject} can still sign,"
                        " so it can be signed now.",
     "signed-before": "{basis} {subject} can no longer sign,"
-                     " so only a document {subject} signed earlier counts.",
+                     " so this route needs a document {subject} signed earlier.",
     "cannot-sign": "{basis} {subject} can no longer sign. Ask {agency} what it accepts instead.",
 }
 
@@ -131,6 +161,12 @@ class Store:
         if not path.is_file():
             raise FileNotFoundError(path)
         self._db = relate.connect(str(path))
+        missing = incomplete(self._db)
+        if missing:
+            self._db.close()
+            raise ValueError(f"The graph at {path} does not match the current demo. Missing rule data for: "
+                             f"{', '.join(missing)}. Run `.venv/bin/python -m app.server reset` to replace "
+                             "it with the shipped records.")
 
     def close(self):
         if not self._db.closed:

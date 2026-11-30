@@ -138,3 +138,40 @@ class HttpErrorTests(unittest.TestCase):
                     status, body = self.post(session, path, payload)
                     self.assertEqual(status, "400 Bad Request")
                     self.assertTrue(body["error"])
+
+
+class OutdatedWorkingCopyTests(unittest.TestCase):
+    def test_outdated_copy_is_refused_until_reset(self):
+        import contextlib
+        import io
+        import relate
+        from pathlib import Path
+        from tempfile import TemporaryDirectory
+        from unittest import mock
+        from app import server
+        from app.server import working_store
+
+        def run(*arguments):
+            output = io.StringIO()
+            with mock.patch("sys.argv", ["app.server", *arguments]), contextlib.redirect_stdout(output), \
+                    contextlib.redirect_stderr(output):
+                try:
+                    server.main()
+                except SystemExit as stop:
+                    return stop.code, output.getvalue()
+            return 0, output.getvalue()
+
+        with TemporaryDirectory() as directory:
+            path = Path(directory) / "demo.rl"
+            with working_store(path):
+                pass
+            db = relate.connect(str(path))
+            db.execute("MATCH ()-[g:GRANTED_BY]->() DELETE g")
+            db.close()
+            code, message = run("inspect", "--store", str(path))
+            self.assertEqual(code, 1)
+            self.assertIn("reset", message)
+            self.assertEqual(run("reset", "--store", str(path))[0], 0)
+            code, output = run("inspect", "--store", str(path))
+            self.assertEqual(code, 0)
+            self.assertIn('"tasks"', output)

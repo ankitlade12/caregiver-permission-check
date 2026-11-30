@@ -2,6 +2,8 @@ import tempfile
 import unittest
 from pathlib import Path
 
+import relate
+
 from app.store import Store, seed
 
 
@@ -54,6 +56,7 @@ class RuleTests(unittest.TestCase):
         self.assertEqual(scenario["status"], "gap")
         self.assertEqual(scenario["fix"]["code"], "signed-before")
         self.assertIn("signed earlier", scenario["fix"]["text"])
+        self.assertNotIn("only", scenario["fix"]["text"])
 
     def test_recorded_capacity_decides_which_rows_are_current(self):
         self.store._db.execute("MATCH (p:Person {subject: true}) SET p.capacity = 'incapacity'")
@@ -286,6 +289,31 @@ class RuleTests(unittest.TestCase):
         ])
         self.assertEqual([source["primary"] for source in sources], [True, False, False])
         self.assertTrue(all(source["checked"] == "2026-11-30" for source in sources))
+
+    def test_store_refuses_a_graph_missing_its_rules(self):
+        self.store.close()
+        db = relate.connect(str(self.path))
+        db.execute("MATCH (:Authority {id:'va-claim'})-[g:GRANTED_BY]->() DELETE g")
+        db.execute("MATCH (a:Authority {id:'medicare-claims'}) REMOVE a.checks")
+        db.close()
+        with self.assertRaises(ValueError) as refused:
+            Store(self.path)
+        self.assertIn("va-claim", str(refused.exception))
+        self.assertIn("medicare-claims", str(refused.exception))
+        self.assertIn("reset", str(refused.exception))
+
+    def test_page_reads_only_fields_the_store_provides(self):
+        state = self.store.state()
+        task_fields = {"id", "title", "agency", "kind", "status", "reason", "authority", "fix",
+                       "next_step", "evidence", "sources", "near_miss"}
+        for task in state["tasks"]:
+            self.assertLessEqual(task_fields, set(task))
+            self.assertTrue(task["fix"]["text"] and task["sources"][0]["url"])
+        for record in state["records"]:
+            self.assertLessEqual({"id", "title", "person", "status", "start", "end", "duration",
+                                  "time_limited", "agency"}, set(record))
+        for person in state["people"]:
+            self.assertLessEqual({"id", "name", "role", "available", "subject", "capacity"}, set(person))
 
     def test_future_preference_cannot_explain_current_appointment_gap(self):
         self.change("ssa-planning", "valid_from", "2026-12-01")
