@@ -334,6 +334,26 @@ class RuleTests(unittest.TestCase):
             "va-claim", "va-payments", "irs-information", "irs-capable", "irs-incapacity"])
         self.assertEqual(records[0]["agency"], "Social Security")
 
+    def test_covered_row_names_its_record_and_end_date(self):
+        task = self.task("medicare-claims")
+        self.assertEqual(task["reason"], "Elena's CMS-10106 claims release covers this through December 31, 2027.")
+        [item] = task["evidence"]
+        self.assertEqual((item["start"], item["end"], item["duration"]), ("2026-01-01", "2027-12-31", "dated"))
+        self.assertEqual(self.task("ssa-payments")["reason"], "Maya's SSA payee appointment notice covers this.")
+        self.assertEqual(self.task("ssa-planning")["reason"], "Elena's advance designation receipt covers this.")
+
+    def test_each_task_has_a_short_who_can_grant_tag(self):
+        self.store.availability("maya", False)
+        self.store.availability("elena", False)
+        self.assertEqual(self.task("ssa-payments")["fix"]["short"], "Only Social Security can appoint")
+        self.assertEqual(self.task("medicare-claims")["fix"]["short"], "Frank can sign now")
+        self.assertEqual(self.task("irs-incapacity")["fix"]["short"], "Needs a document signed earlier")
+
+    def test_near_miss_names_the_record_it_points_to(self):
+        self.store.availability("maya", False)
+        near = self.task("ssa-payments")["near_miss"]
+        self.assertEqual(near["records"], [{"title": "Advance designation receipt", "person": "Elena"}])
+
     def test_future_preference_cannot_explain_current_appointment_gap(self):
         self.change("ssa-planning", "valid_from", "2026-12-01")
         self.store.availability("maya", False)

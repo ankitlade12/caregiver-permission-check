@@ -35,7 +35,7 @@ WITH day,subject,t,ag,a,s,given,grantor,r,p,finding, CASE
   WHEN finding IN ['ended','dates','unclear','qualification','bundle','order'] THEN 'check'
   ELSE 'gap' END AS record_status
 WITH day,subject,t,ag,a,s,given,grantor, collect({record:r.id,title:r.name,person:p.name,person_id:p.id,
-     start:r.valid_from,end_date:r.valid_to,details:r.details,matter:r.matter,period:r.period,
+     start:r.valid_from,end_date:r.valid_to,duration:r.duration,details:r.details,matter:r.matter,period:r.period,
      record_status:record_status,
      finding:finding}) AS evidence,
      count(DISTINCT CASE WHEN r.status = 'active' AND r.valid_from <= day

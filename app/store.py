@@ -69,7 +69,7 @@ def seed(path):
 
 
 DESCRIPTIONS = {
-    "valid": "{person} has a current matching record.",
+    "valid": "{person}'s {title} covers this{through}.",
     "subject": "{person} is the person receiving care. A backup must be another named person.",
     "missing": "There is no matching family record.",
     "revoked": "The record naming {person} was revoked.",
@@ -103,11 +103,24 @@ def long_date(iso):
     return f"{day:%B} {day.day}, {day.year}"
 
 
+TAGS = {
+    "agency-appoints": "Only {agency} can appoint",
+    "sign-now": "{subject} can sign now",
+    "sign-in-advance": "{subject} can sign this now",
+    "signed-before": "Needs a document signed earlier",
+    "cannot-sign": "{subject} can no longer sign",
+}
+
+
 def describe(row):
     start, ending = row["start"], row["end_date"]
+    title = row["title"]
+    if title and title[1:2].islower():  # a common noun mid-sentence; acronyms such as SSA keep their case
+        title = title[0].lower() + title[1:]
     return DESCRIPTIONS[row["finding"]].format(
-        **dict(row, start=long_date(start) if start else start),
-        end_phrase=f" on {long_date(ending)}" if ending else "")
+        **dict(row, title=title, start=long_date(start) if start else start),
+        end_phrase=f" on {long_date(ending)}" if ending else "",
+        through=f" through {long_date(ending)}" if ending else "")
 
 
 def evidence_item(row):
@@ -117,7 +130,8 @@ def evidence_item(row):
         matter += f" ({row['period']})"
     return {"record": row["record"], "title": row["title"], "person": row["person"],
             "status": row["record_status"], "text": describe(row), "matter": matter,
-            "details": row["details"]}
+            "details": row["details"], "start": row["start"], "end": row["end_date"],
+            "duration": row["duration"]}
 
 
 def present(row):
@@ -136,7 +150,8 @@ def present(row):
     code, subject = task.pop("fix"), task.pop("subject")
     basis = "In this scenario" if task["kind"] == "scenario" else "Your records show"
     text = FIXES[code].format(agency=task["agency"], subject=subject, basis=basis)
-    task["fix"] = {"code": code, "text": text}
+    task["fix"] = {"code": code, "text": text,
+                   "short": TAGS[code].format(agency=task["agency"], subject=subject)}
     task["near_miss"] = None
     return task, {(row["record"], row["person_id"]) for row in rows if row["finding"] == "valid"}
 
@@ -147,17 +162,18 @@ def near_misses(statuses, qualified, matches):
     for match in matches:
         eligible = (match["record"], match["person"]) in qualified[match["related"]]
         if statuses[match["task"]] == "gap" and eligible:
-            names, _ = holders.setdefault(match["task"], ([], match))
+            names, records, _ = holders.setdefault(match["task"], ([], [], match))
             if match["name"] not in names:
                 names.append(match["name"])
-    return {task: near_miss(names, match) for task, (names, match) in holders.items()}
+            records.append({"title": match["record_title"], "person": match["name"]})
+    return {task: near_miss(names, records, match) for task, (names, records, match) in holders.items()}
 
 
-def near_miss(names, match):
+def near_miss(names, records, match):
     people = names[0] if len(names) == 1 else ", ".join(names[:-1]) + " and " + names[-1]
     role = "is " + match["holder_one"] if len(names) == 1 else "are " + match["holder_many"]
     return {"text": f"{people} {role} in your records. {match['explanation']}",
-            "source": {"title": match["source"], "url": match["url"]}}
+            "records": records, "source": {"title": match["source"], "url": match["url"]}}
 
 
 class Store:

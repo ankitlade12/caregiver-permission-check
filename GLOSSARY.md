@@ -116,7 +116,7 @@ _Avoid_: partial match, almost
 The **Agency**-specific action the family can take when a **Task** is not **Covered**.
 
 **Who can grant it**:
-The sentence on every **Task** that names its **Grantor**. It says whether the **Subject** can still sign for the **Authority**, or only the **Agency** can appoint someone, judged against the **Subject**'s recorded **Capacity**.
+The answer, for every **Task**, to whether the **Subject** can still sign for the **Authority** or only the **Agency** can appoint someone, judged against the **Subject**'s recorded **Capacity**.
 _Avoid_: remedy, fix
 
 ### The demo

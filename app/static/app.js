@@ -84,11 +84,17 @@ function sourceList(sources) {
   return items;
 }
 
-const verdicts = {
-  covered: "Covers this task",
-  check: "Ask the agency to confirm",
-  gap: "Doesn’t cover this task",
-};
+function verdict(status, task) {
+  if (status === "check") return "Check with " + task.agency;
+  return status === "covered" ? "Covers this task" : "Doesn’t cover this task";
+}
+
+function recordDates(item) {
+  if (!item.start) return null;
+  const from = dateLabel(item.start);
+  if (item.end) return from + " to " + dateLabel(item.end);
+  return item.duration === "unknown" ? "From " + from + " · end date unknown" : "From " + from + " · no end date";
+}
 
 function step(label, ...content) {
   const item = element("li", undefined, "step");
@@ -110,13 +116,15 @@ function recordStep(item, task) {
   if (item.title) {
     record.append(element("p", item.title, "record-title"));
     const holder = element("p", "Names " + item.person + " · ", "record-holder");
-    holder.append(element("strong", verdicts[item.status], "verdict"));
+    holder.append(element("strong", verdict(item.status, task), "verdict"));
     record.append(holder);
   } else {
-    record.append(element("p", verdicts[item.status], "record-holder verdict"));
+    record.append(element("p", verdict(item.status, task), "record-holder verdict"));
   }
   record.append(element("p", item.text, "record-finding"));
-  if (item.matter) record.append(element("p", "Matter: " + item.matter, "record-detail"));
+  const dates = recordDates(item);
+  if (dates) record.append(element("p", dates, "record-detail"));
+  if (item.matter) record.append(element("p", "Applies to: " + item.matter, "record-detail"));
   if (item.details) record.append(element("p", item.details, "record-detail"));
   return record;
 }
@@ -134,11 +142,15 @@ function explain(task) {
   );
   if (task.near_miss) {
     const branch = element("div", undefined, "branch");
-    const text = element("p", task.near_miss.text);
+    branch.append(element("p", "Often confused with this permission", "branch-label"));
+    for (const record of task.near_miss.records) {
+      branch.append(element("p", record.title + " names " + record.person + ". It doesn’t cover this task."));
+    }
     const source = element("a", task.near_miss.source.title);
     source.href = task.near_miss.source.url;
-    text.append(" ", source);
-    branch.append(element("p", "Often confused with this permission", "branch-label"), text);
+    const cite = element("p");
+    cite.append(source);
+    branch.append(cite);
     path.lastChild.append(branch);
   }
   if (task.status === "covered") path.append(step("Next step", element("p", task.next_step)));
@@ -158,9 +170,12 @@ function renderTask(task, open, changedLabel) {
   title.id = "title-" + task.id;
   heading.append(title);
   if (kindLabels[task.kind]) heading.append(element("span", kindLabels[task.kind], "kind"));
-  if (changedLabel) heading.append(element("span", "Changed from “" + changedLabel + "”", "changed-note"));
   const outline = task.kind === "current" ? "" : " outline";
-  top.append(heading, element("span", badgeText(task), "status " + task.status + outline));
+  const verdictColumn = element("div", undefined, "verdict-column");
+  verdictColumn.append(element("span", badgeText(task), "status " + task.status + outline));
+  if (task.status !== "covered") verdictColumn.append(element("span", task.fix.short, "grant-tag"));
+  if (changedLabel) verdictColumn.append(element("span", "was " + changedLabel, "changed-note"));
+  top.append(heading, verdictColumn);
   const reason = task.status === "check" ? "In your records: " + task.reason : task.reason;
   article.append(top, element("p", reason, "reason"));
   if (task.near_miss) {
@@ -171,7 +186,9 @@ function renderTask(task, open, changedLabel) {
     article.append(nearMiss);
   }
   if (task.status !== "covered") {
-    article.append(element("p", task.fix.text, "reason"), phrase("p", "Next step: " + task.next_step, "reason"));
+    const next = phrase("p", " " + task.next_step, "reason next-step");
+    next.prepend(element("strong", "Next step:"));
+    article.append(next);
   }
   const actions = element("div", undefined, "row-actions");
   const toggle = element("button", "Why?", "why");
@@ -219,7 +236,7 @@ function renderTasks() {
   const uncovered = current.filter((task) => task.status !== "covered");
   if (uncovered.length) coverage.append(" Not covered: ");
   uncovered.forEach((task, index) => {
-    const link = element("a", task.title);
+    const link = phrase("a", task.title);
     link.href = "#task-" + task.id;
     link.addEventListener("click", (event) => {
       event.preventDefault();
@@ -227,9 +244,12 @@ function renderTasks() {
       row.scrollIntoView({block: "start"});
       row.focus({preventScroll: true});
     });
-    coverage.append(index ? ", " : "", link);
+    coverage.append(index ? "; " : "", link, " (" + task.fix.short + ")");
   });
   if (uncovered.length) coverage.append(".");
+  if (state.tasks.some((task) => task.kind !== "current")) {
+    coverage.append(" Planning and scenario rows are not counted.");
+  }
   byId("as-of").textContent = "As of " + dateLabel(state.day);
 }
 
@@ -272,9 +292,13 @@ function clearErrors() {
   for (const id of ["load-error", "people-error", "edit-error", "reset-error"]) showError(byId(id), "");
 }
 
+let savedTimer;
+
 function showSaved(text) {
+  clearTimeout(savedTimer);
   byId("saved").textContent = text;
   byId("saved").hidden = !text;
+  if (text) savedTimer = setTimeout(() => { byId("saved").hidden = true; }, 5000);
 }
 
 async function load() {
@@ -287,7 +311,7 @@ async function load() {
     clearErrors();
     render();
   } catch (error) {
-    showError(byId("load-error"), "The binder could not be opened. Check that the local server is running and try again.");
+    showError(byId("load-error"), "The binder could not be opened. Check that the app is still running in your terminal, then try again.");
     byId("retry").hidden = false;
   } finally {
     byId("load-status").textContent = "";
@@ -345,12 +369,18 @@ function updateDuration() {
   const needsConfirmation = !untimed && Boolean(record.end) && !form.elements.end.value;
   byId("open-ended-label").hidden = !needsConfirmation;
   byId("open-ended").required = needsConfirmation;
+  byId("open-ended").setCustomValidity(needsConfirmation && !byId("open-ended").checked
+    ? "Confirm the record has no end date, or enter its end date." : "");
   if (!needsConfirmation) byId("open-ended").checked = false;
   let hint = "Enter the end date shown in the family record.";
   if (untimed) hint = "This kind of record has no time-based end date.";
   else if (record.duration === "unknown") hint = "The duration is unknown. Leave blank to keep it unknown.";
   else if (!record.end) hint = "Your records show no end date.";
   else if (needsConfirmation) hint = "Confirm the authorization is indefinite before removing its end date.";
+  const end = form.elements.end.value;
+  if (!untimed && end && end < state.day) {
+    hint = "This date is before " + dateLabel(state.day) + ", the evaluation day, so the record will count as ended.";
+  }
   byId("date-hint").textContent = hint;
 }
 
@@ -395,6 +425,7 @@ byId("editor").addEventListener("close", () => {
 });
 form.elements.id.addEventListener("change", populateRecord);
 form.elements.end.addEventListener("input", updateDuration);
+byId("open-ended").addEventListener("change", updateDuration);
 form.addEventListener("input", () => showError(byId("edit-error"), ""));
 form.addEventListener("submit", async (event) => {
   event.preventDefault();
