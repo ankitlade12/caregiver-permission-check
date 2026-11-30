@@ -51,10 +51,24 @@ class RuleTests(unittest.TestCase):
         self.assertIn("2026-11-29", task["reason"])
         self.assertEqual(self.task("ssa-payments")["status"], "gap")
 
-    def test_va_disclosure_names_a_recipient(self):
-        self.store.edit("va-information", "elena", "active", None)
+    def test_va_disclosure_recipient_gains_no_representation_or_payments(self):
+        self.store.edit("va-information", "maya", "active", None)
         self.store.availability("elena", False)
+        self.assertEqual(self.task("va-information")["status"], "covered")
+        self.assertEqual(self.task("va-claim")["status"], "gap")
+        self.change("va-payments", "status", "revoked")
+        self.assertEqual(self.task("va-payments")["status"], "gap")
+        self.store.availability("maya", False)
         self.assertEqual(self.task("va-information")["status"], "gap")
+
+    def test_medicare_authorization_follows_its_named_recipient(self):
+        self.store.edit("medicare-claims", "maya", "active", "2027-12-31")
+        self.store.availability("elena", False)
+        task = self.task("medicare-claims")
+        self.assertEqual(task["status"], "covered")
+        self.assertIn("Maya", task["reason"])
+        self.store.availability("maya", False)
+        self.assertEqual(self.task("medicare-claims")["status"], "gap")
 
     def test_va_claim_requires_qualified_representative(self):
         self.change("va-claim", "qualification", "unknown")
@@ -115,7 +129,7 @@ class RuleTests(unittest.TestCase):
                 self.assertTrue(task["evidence"])
                 self.assertTrue(task["url"].startswith("https://"))
 
-    def test_persisted_changes_leave_rebuilt_fixture_pristine(self):
+    def test_edits_persist_and_seed_refuses_an_existing_store(self):
         self.store.availability("maya", False)
         self.store.close()
         self.store = Store(self.path)
@@ -178,7 +192,9 @@ class RuleTests(unittest.TestCase):
     def test_future_preference_cannot_explain_current_appointment_gap(self):
         self.change("ssa-planning", "valid_from", "2026-12-01")
         self.store.availability("maya", False)
-        self.assertFalse(self.task("ssa-payments")["near_miss"])
+        task = self.task("ssa-payments")
+        self.assertEqual(task["status"], "gap")
+        self.assertFalse(task["near_miss"])
 
     def test_subject_cannot_provide_backup_or_expire_a_designation(self):
         self.store._db.execute("""
