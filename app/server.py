@@ -9,6 +9,7 @@ import os
 from pathlib import Path
 import shutil
 import tempfile
+import traceback
 from uuid import uuid4
 from wsgiref.simple_server import make_server
 
@@ -78,7 +79,12 @@ class Application:
         return {**self.session.store.state(), "revision": self.revision}
 
     def __call__(self, env, start_response):
-        status, data, media = self.dispatch(env)
+        try:
+            status, data, media = self.dispatch(env)
+        except Exception:  # A programming error: report it as the server's fault, never the user's.
+            traceback.print_exc()
+            status, data, media = 500, {"error": "The local app hit an unexpected problem. "
+                                                 "Check the terminal running the server."}, "application/json"
         if media == "application/json":
             data = json.dumps(data, ensure_ascii=False).encode()
         start_response(f"{status} {HTTPStatus(status).phrase}", [
@@ -109,7 +115,7 @@ class Application:
                 return 412, {"error": "The family records changed in another tab."}, "application/json"
             try:
                 self.mutate(path, env)
-            except (ValueError, KeyError) as error:
+            except ValueError as error:
                 return 400, {"error": str(error)}, "application/json"
             self.revision = f'"{uuid4().hex}"'
             return 200, self.state(), "application/json"
@@ -122,22 +128,15 @@ class Application:
         body = json.loads(env["wsgi.input"].read(length))
         fields = {
             "/api/availability": {"id", "available"},
-            "/api/record": {"id", "person", "status", "end"},
+            "/api/record": {"id", "person", "status", "end", "open_ended"},
             "/api/reset": set(),
         }[path]
         if not isinstance(body, dict) or body.keys() != fields:
             raise ValueError("The submitted fields do not match this action.")
-        for field in fields - {"available", "end"}:
-            if not isinstance(body[field], str):
-                raise ValueError(f"Invalid {field}.")
         if path == "/api/availability":
-            if type(body["available"]) is not bool:
-                raise ValueError("Availability must be true or false.")
             self.session.store.availability(body["id"], body["available"])
         elif path == "/api/record":
-            if body["end"] is not None and not isinstance(body["end"], str):
-                raise ValueError("Choose a date or leave the end date blank.")
-            self.session.store.edit(body["id"], body["person"], body["status"], body["end"])
+            self.session.store.edit(body["id"], body["person"], body["status"], body["end"], body["open_ended"])
         else:
             self.session.reset()
 

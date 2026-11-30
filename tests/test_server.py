@@ -66,7 +66,7 @@ class DemoSessionTests(unittest.TestCase):
             app = Application(session)
             base = {"PATH_INFO": "/api/state", "REQUEST_METHOD": "GET", "HTTP_HOST": "localhost"}
             _, state, _ = app.dispatch(base)
-            original = dict(id="medicare-claims", person="elena", status="revoked", end=None)
+            original = dict(id="medicare-claims", person="elena", status="revoked", end="2027-12-31", open_ended=False)
             for update, expected in [(original, 200), (dict(original, status="active", end="2026-12-31"), 412)]:
                 body = json.dumps(update).encode()
                 status, _, _ = app.dispatch(dict(base, PATH_INFO="/api/record", REQUEST_METHOD="POST",
@@ -75,3 +75,66 @@ class DemoSessionTests(unittest.TestCase):
                 self.assertEqual(status, expected)
             record = next(r for r in session.store.state()["records"] if r["id"] == "medicare-claims")
             self.assertEqual(record["status"], "revoked")
+
+    def test_clearing_an_end_date_needs_explicit_open_ended_confirmation(self):
+        from app.server import working_store
+        from pathlib import Path
+        from tempfile import TemporaryDirectory
+        import json
+
+        with TemporaryDirectory() as directory, working_store(Path(directory) / "family.rl") as session:
+            app = Application(session)
+            base = {"PATH_INFO": "/api/state", "REQUEST_METHOD": "GET", "HTTP_HOST": "localhost"}
+            _, state, _ = app.dispatch(base)
+
+            def post(update):
+                body = json.dumps(update).encode()
+                return app.dispatch(dict(base, PATH_INFO="/api/record", REQUEST_METHOD="POST",
+                    CONTENT_TYPE="application/json", CONTENT_LENGTH=str(len(body)),
+                    HTTP_IF_MATCH=state["revision"], **{"wsgi.input": BytesIO(body)}))
+
+            update = dict(id="medicare-claims", person="elena", status="active", end=None, open_ended=False)
+            self.assertEqual(post(update)[0], 400)
+            status, result, _ = post(dict(update, open_ended=True))
+            self.assertEqual(status, 200)
+            record = next(row for row in result["records"] if row["id"] == "medicare-claims")
+            self.assertEqual(record["duration"], "open")
+
+
+class HttpErrorTests(unittest.TestCase):
+    def post(self, session, path, payload):
+        import json
+
+        app = Application(session)
+        body = json.dumps(payload).encode()
+        statuses = []
+        result = app({"REQUEST_METHOD": "POST", "PATH_INFO": path, "HTTP_HOST": "localhost",
+                      "HTTP_IF_MATCH": app.revision, "CONTENT_TYPE": "application/json",
+                      "CONTENT_LENGTH": str(len(body)), "wsgi.input": BytesIO(body)},
+                     lambda status, headers: statuses.append(status))
+        return statuses[0], json.loads(b"".join(result))
+
+    def test_unexpected_failure_is_a_server_error(self):
+        from types import SimpleNamespace
+
+        def broken(identifier, available):
+            raise KeyError("a programming error")
+
+        status, body = self.post(SimpleNamespace(store=SimpleNamespace(availability=broken)),
+                                 "/api/availability", {"id": "maya", "available": False})
+        self.assertEqual(status, "500 Internal Server Error")
+        self.assertNotIn("programming error", body["error"])
+
+    def test_wrong_value_type_is_a_bad_request(self):
+        from app.server import working_store
+        from pathlib import Path
+        from tempfile import TemporaryDirectory
+
+        with TemporaryDirectory() as directory, working_store(Path(directory) / "family.rl") as session:
+            for path, payload in (("/api/availability", {"id": "maya", "available": "false"}),
+                                  ("/api/record", {"id": "medicare-claims", "person": "elena", "status": "active",
+                                                   "end": 20271231, "open_ended": False})):
+                with self.subTest(path=path):
+                    status, body = self.post(session, path, payload)
+                    self.assertEqual(status, "400 Bad Request")
+                    self.assertTrue(body["error"])

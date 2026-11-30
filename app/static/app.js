@@ -56,11 +56,24 @@ async function request(path, data) {
 }
 
 function officialSource(task) {
+  const primary = task.sources[0];
   const link = element("a", task.agency + " source");
-  link.href = task.url;
-  link.title = task.source;
-  link.setAttribute("aria-label", task.agency + " source for " + task.title + ": " + task.source);
+  link.href = primary.url;
+  link.title = primary.title;
+  link.setAttribute("aria-label", task.agency + " source for " + task.title + ": " + primary.title);
   return link;
+}
+
+function sourceList(sources) {
+  const items = element("ul");
+  for (const source of sources) {
+    const link = element("a", source.title);
+    link.href = source.url;
+    const item = element("li");
+    item.append(link, " · checked " + dateLabel(source.checked));
+    items.append(item);
+  }
+  return items;
 }
 
 function explain(task) {
@@ -73,21 +86,21 @@ function explain(task) {
     ["Who can grant it", task.fix.text],
     ["Evidence in your records", task.evidence],
     ["Next step", task.next_step],
-    ["Official guidance", task.source],
-    ["Source checked", task.checked ? dateLabel(task.checked) : null],
   ];
   for (const [label, value] of entries) {
-    if (!value) continue;
     const detail = element("dd");
-    if (Array.isArray(value) && value.length) {
+    if (Array.isArray(value)) {
       const items = element("ul");
       for (const item of value) items.append(element("li", item));
       detail.append(items);
     } else {
-      detail.textContent = Array.isArray(value) ? "No matching record." : value;
+      detail.textContent = value;
     }
     list.append(element("dt", label), detail);
   }
+  const guidance = element("dd");
+  guidance.append(sourceList(task.sources));
+  list.append(element("dt", "Official guidance"), guidance);
   panel.append(list);
   return panel;
 }
@@ -109,12 +122,10 @@ function renderTask(task, open, changedLabel) {
   const reason = task.status === "check" ? "In your records: " + task.reason : task.reason;
   article.append(top, element("p", reason, "reason"));
   if (task.near_miss) {
-    const nearMiss = element("p", task.near_miss, "near");
-    if (task.near_miss_url) {
-      const source = element("a", "SSA guidance on future payees");
-      source.href = task.near_miss_url;
-      nearMiss.append(" ", source);
-    }
+    const nearMiss = element("p", task.near_miss.text, "near");
+    const source = element("a", task.near_miss.source.title);
+    source.href = task.near_miss.source.url;
+    nearMiss.append(" ", source);
     article.append(nearMiss);
   }
   if (task.status !== "covered") {
@@ -136,15 +147,21 @@ function renderTask(task, open, changedLabel) {
   return article;
 }
 
+function scenarioNote() {
+  const subject = state.people.find((person) => person.subject);
+  return subject.capacity === "capable"
+    ? "Your records show " + subject.name + " can sign. The scenario row shows what would apply if " + subject.name + " could no longer sign."
+    : "Your records show " + subject.name + " can no longer sign. The scenario row shows what would apply if " + subject.name + " still could.";
+}
+
 function renderTasks() {
   const groups = new Map();
+  const scenarioAgencies = new Set(state.tasks.filter((task) => task.kind === "scenario").map((task) => task.agency));
   for (const task of state.tasks) {
     if (!groups.has(task.agency)) {
       const group = element("section", undefined, "agency");
       group.append(element("h3", task.agency));
-      if (task.agency === "IRS") {
-        group.append(element("p", "In this demo, Frank can sign for himself. The alternate scenario shows what would change if he lost that capacity.", "scenario-note"));
-      }
+      if (scenarioAgencies.has(task.agency)) group.append(element("p", scenarioNote(), "scenario-note"));
       groups.set(task.agency, group);
     }
     const openPanel = byId("evidence-" + task.id);
@@ -267,7 +284,7 @@ async function save(path, data, errorArea, message) {
     return true;
   } catch (error) {
     showSaved("");
-    if (error.status === 409 || error.status === 412) {
+    if (error.status === 412) {
       await refreshConflict(errorArea);
     } else {
       showError(errorArea, "Could not save. " + error.message + " Try again.");
@@ -281,14 +298,14 @@ async function save(path, data, errorArea, message) {
 
 function updateDuration() {
   const record = state.records.find((item) => item.id === form.elements.id.value);
-  const planning = record.id === "ssa-planning";
-  form.elements.end.disabled = planning;
-  const needsConfirmation = !planning && Boolean(record.end) && !form.elements.end.value;
+  const untimed = !record.time_limited;
+  form.elements.end.disabled = untimed;
+  const needsConfirmation = !untimed && Boolean(record.end) && !form.elements.end.value;
   byId("open-ended-label").hidden = !needsConfirmation;
   byId("open-ended").required = needsConfirmation;
   if (!needsConfirmation) byId("open-ended").checked = false;
   let hint = "Enter the end date shown in the family record.";
-  if (planning) hint = "SSA advance designation has no time-based expiration.";
+  if (untimed) hint = "This kind of record has no time-based end date.";
   else if (record.duration === "unknown") hint = "The duration is unknown. Leave blank to keep it unknown.";
   else if (!record.end) hint = "Your records show no end date.";
   else if (needsConfirmation) hint = "Confirm the authorization is indefinite before removing its end date.";
@@ -297,7 +314,7 @@ function updateDuration() {
 
 function populateRecord() {
   const record = state.records.find((item) => item.id === form.elements.id.value);
-  form.elements.person.value = state.people.find((item) => item.id === record.person || item.name === record.person)?.id || "";
+  form.elements.person.value = record.person;
   form.elements.status.value = record.status;
   form.elements.end.value = record.end || "";
   byId("open-ended").checked = false;
@@ -317,6 +334,7 @@ form.addEventListener("submit", async (event) => {
   event.preventDefault();
   const values = Object.fromEntries(new FormData(form));
   values.end = values.end || null;
+  values.open_ended = byId("open-ended").checked;
   const saved = "Saved " + form.elements.id.selectedOptions[0].textContent + ".";
   if (await save("record", values, byId("edit-error"), saved)) byId("editor").close();
 });

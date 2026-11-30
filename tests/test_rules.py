@@ -22,7 +22,7 @@ class RuleTests(unittest.TestCase):
         self.store.availability("maya", False)
         task = self.task("ssa-payments")
         self.assertEqual(task["status"], "gap")
-        self.assertIn("Elena", task["near_miss"])
+        self.assertIn("Elena", task["near_miss"]["text"])
         self.assertIn("Maya", task["reason"])
 
     def test_agency_appointment_gap_says_only_the_agency_can_appoint(self):
@@ -167,7 +167,8 @@ class RuleTests(unittest.TestCase):
                 self.assertEqual(task["status"], "covered")
                 self.assertTrue(task["next_step"])
                 self.assertTrue(task["evidence"])
-                self.assertTrue(task["url"].startswith("https://"))
+                self.assertTrue(task["sources"])
+                self.assertTrue(all(source["url"].startswith("https://") for source in task["sources"]))
 
     def test_edits_persist_and_seed_refuses_an_existing_store(self):
         self.store.availability("maya", False)
@@ -226,8 +227,65 @@ class RuleTests(unittest.TestCase):
         self.store._db.execute("MATCH (r:Record {id:'ssa-payments'}) DETACH DELETE r")
         task = self.task("ssa-payments")
         self.assertEqual(task["status"], "gap")
-        self.assertTrue(task["source"])
-        self.assertIn("Elena", task["near_miss"])
+        self.assertTrue(task["sources"])
+        self.assertIn("Elena", task["near_miss"]["text"])
+
+    def test_near_miss_names_every_eligible_holder_in_order(self):
+        self.change("ssa-payments", "status", "revoked")
+        self.additional_record("ssa-planning")
+        task = self.task("ssa-payments")
+        self.assertEqual(task["status"], "gap")
+        self.assertTrue(task["near_miss"]["text"].startswith(
+            "Elena and Maya are preferred future payees in your records."))
+        self.assertEqual(task["near_miss"]["source"]["url"],
+                         "https://secure.ssa.gov/apps10/poms.nsf/lnx/0200502085")
+
+    def test_one_form_on_file_rule_follows_the_authority(self):
+        self.store._db.execute("""
+            MATCH (a:Authority {id:'medicare-claims'})
+            SET a.checks = ['one-on-file'], a.conflict_note = 'Two Medicare forms appear current.'
+        """)
+        self.additional_record("medicare-claims")
+        task = self.task("medicare-claims")
+        self.assertEqual(task["status"], "check")
+        self.assertEqual(task["reason"], "Two Medicare forms appear current.")
+
+    def test_qualification_rule_follows_the_authority(self):
+        self.store._db.execute("MATCH (a:Authority {id:'medicare-claims'}) SET a.checks = ['qualification']")
+        self.assertEqual(self.task("medicare-claims")["status"], "check")
+        self.store._db.execute("MATCH (a:Authority {id:'va-claim'}) SET a.checks = []")
+        self.change("va-claim", "qualification", "unknown")
+        self.assertEqual(self.task("va-claim")["status"], "covered")
+
+    def test_bundle_rule_follows_the_authority(self):
+        self.store._db.execute("MATCH (a:Authority {id:'va-claim'}) SET a.checks = ['qualification', 'bundle']")
+        self.assertEqual(self.task("va-claim")["status"], "check")
+        self.store._db.execute("MATCH (a:Authority {id:'irs-incapacity'}) SET a.checks = ['qualification']")
+        self.change("irs-incapacity", "bundle", "incomplete")
+        self.assertEqual(self.task("irs-incapacity")["status"], "covered")
+
+    def test_preference_rank_follows_the_task(self):
+        self.store._db.execute("MATCH (t:Task {id:'ssa-planning'}) SET t.rank = 2")
+        self.assertEqual(self.task("ssa-planning")["status"], "check")
+        self.change("ssa-planning", "designation_order", 2)
+        self.assertEqual(self.task("ssa-planning")["status"], "covered")
+
+    def test_time_limit_rule_follows_the_authority(self):
+        self.store._db.execute("MATCH (a:Authority {id:'medicare-claims'}) SET a.time_limited = false")
+        with self.assertRaises(ValueError):
+            self.store.edit("medicare-claims", "elena", "active", "2027-06-30")
+        self.assertFalse(self.record("medicare-claims")["time_limited"])
+        self.assertTrue(self.record("va-claim")["time_limited"])
+
+    def test_every_cited_source_reaches_the_task(self):
+        sources = self.task("va-claim")["sources"]
+        self.assertEqual([source["url"] for source in sources], [
+            "https://www.ecfr.gov/current/title-38/chapter-I/part-14/subject-group-ECFRe2d861683c66a39/section-14.630",
+            "https://www.ecfr.gov/current/title-38/chapter-I/part-14/subject-group-ECFRe2d861683c66a39/section-14.631",
+            "https://www.vba.va.gov/pubs/forms/VBA-21-22A-ARE.pdf",
+        ])
+        self.assertEqual([source["primary"] for source in sources], [True, False, False])
+        self.assertTrue(all(source["checked"] == "2026-11-30" for source in sources))
 
     def test_future_preference_cannot_explain_current_appointment_gap(self):
         self.change("ssa-planning", "valid_from", "2026-12-01")

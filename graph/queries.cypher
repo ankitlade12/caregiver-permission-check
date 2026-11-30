@@ -3,7 +3,7 @@
 WITH '2026-11-30' AS day
 MATCH (subject:Person {subject: true})
 MATCH (t:Task)-[:AT]->(ag:Agency),
-      (t)-[:REQUIRES]->(a:Authority)-[:CITES]->(s:Source),
+      (t)-[:REQUIRES]->(a:Authority)-[:CITES {primary: true}]->(s:Source),
       (a)-[given:GRANTED_BY]->(grantor)
 OPTIONAL MATCH (a)<-[:GRANTS]-(r:Record)-[:NAMES]->(p:Person)
 WITH day,subject,t,ag,a,s,given,grantor,r,p, CASE
@@ -22,11 +22,11 @@ WITH day,subject,t,ag,a,s,given,grantor,r,p, CASE
   WHEN r.scope IS NULL OR r.scope <> 'matching'
        OR (t.matter IS NOT NULL AND r.matter IS NULL)
        OR (t.period IS NOT NULL AND r.period IS NULL) THEN 'unclear'
-  WHEN t.id IN ['ssa-claim','va-claim','irs-capable','irs-incapacity']
+  WHEN 'qualification' IN a.checks
        AND (r.qualification IS NULL OR r.qualification <> 'confirmed'
             OR r.qualified_person IS NULL OR r.qualified_person <> p.id) THEN 'qualification'
-  WHEN t.id = 'irs-incapacity' AND (r.bundle IS NULL OR r.bundle <> 'complete') THEN 'bundle'
-  WHEN t.id = 'ssa-planning' AND (r.designation_order IS NULL OR r.designation_order <> 1) THEN 'order'
+  WHEN 'bundle' IN a.checks AND (r.bundle IS NULL OR r.bundle <> 'complete') THEN 'bundle'
+  WHEN t.rank IS NOT NULL AND (r.designation_order IS NULL OR r.designation_order <> t.rank) THEN 'order'
   WHEN r.status = 'active' AND p.available = true THEN 'valid'
   ELSE 'unclear'
 END AS finding
@@ -40,18 +40,20 @@ WITH day,subject,t,ag,a,s,given,grantor, collect({record:r.id,title:r.name,perso
      finding:finding}) AS evidence,
      count(DISTINCT CASE WHEN r.status = 'active' AND r.valid_from <= day
         AND (r.valid_to IS NULL OR r.valid_to >= day) THEN r.id END) AS current_versions
-WITH day,subject,t,ag,a,s,given,grantor,evidence,(t.id = 'va-information' AND current_versions > 1
+WITH day,subject,t,ag,a,s,given,grantor,evidence,('one-on-file' IN a.checks AND current_versions > 1
      AND any(e IN evidence WHERE e.record_status <> 'gap')) AS conflict
 RETURN t.id AS id,t.name AS title,ag.name AS agency,CASE WHEN t.planning THEN 'planning'
             WHEN t.applies_when IS NULL OR t.applies_when = subject.capacity THEN 'current'
             ELSE 'scenario' END AS kind,a.name AS authority,
-       s.title AS source,s.url AS url,s.checked AS checked,a.next_step AS next_step,
+       COLLECT { MATCH (a)-[c:CITES]->(x:Source)
+         RETURN {title: x.title, url: x.url, checked: x.checked, primary: c.primary}
+         ORDER BY c.primary DESC, x.title } AS sources,a.next_step AS next_step,
        evidence,day, CASE
          WHEN conflict THEN 'check'
          WHEN any(e IN evidence WHERE e.record_status = 'covered') THEN 'covered'
          WHEN any(e IN evidence WHERE e.record_status = 'check') THEN 'check'
          ELSE 'gap' END AS status,
-       conflict,
+       conflict, a.conflict_note AS conflict_note,
        CASE WHEN grantor:Agency THEN 'agency-appoints'
             WHEN coalesce(t.applies_when, subject.capacity) = 'capable'
               THEN CASE WHEN given.in_advance THEN 'sign-in-advance' ELSE 'sign-now' END

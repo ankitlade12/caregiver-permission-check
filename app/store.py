@@ -73,10 +73,13 @@ def describe(row):
     return DESCRIPTIONS[row["finding"]].format(**row, end_phrase=f" on {ending}" if ending else "")
 
 
-def explain(task):
+def present(row):
+    """A coverage row as the page shows it, and the (record, person) pairs that qualify for it."""
+    task = dict(row)
     rows = sorted(task.pop("evidence"), key=lambda row: (row["record"] or "", row["person_id"] or ""))
+    note = task.pop("conflict_note")
     if task.pop("conflict"):
-        reason = "Multiple VA disclosure forms appear current. Confirm which form VA has on file."
+        reason = note
     else:
         status = task["status"]
         reasons = [describe(row) for row in rows if row["record_status"] == status]
@@ -100,7 +103,26 @@ def explain(task):
     text = FIXES[code].format(agency=task["agency"], subject=subject, basis=basis)
     task["fix"] = {"code": code, "text": text}
     task["near_miss"] = None
-    return {(row["record"], row["person_id"]) for row in rows if row["finding"] == "valid"}
+    return task, {(row["record"], row["person_id"]) for row in rows if row["finding"] == "valid"}
+
+
+def near_misses(statuses, qualified, matches):
+    """For each gap, every eligible holder of a commonly confused record, in query order."""
+    holders = {}
+    for match in matches:
+        eligible = (match["record"], match["person"]) in qualified[match["related"]]
+        if statuses[match["task"]] == "gap" and eligible:
+            names, _ = holders.setdefault(match["task"], ([], match))
+            if match["name"] not in names:
+                names.append(match["name"])
+    return {task: near_miss(names, match) for task, (names, match) in holders.items()}
+
+
+def near_miss(names, match):
+    people = names[0] if len(names) == 1 else ", ".join(names[:-1]) + " and " + names[-1]
+    role = "is " + match["holder_one"] if len(names) == 1 else "are " + match["holder_many"]
+    return {"text": f"{people} {role} in your records. {match['explanation']}",
+            "source": {"title": match["source"], "url": match["url"]}}
 
 
 class Store:
@@ -115,23 +137,22 @@ class Store:
             self._db.close()
 
     def state(self):
-        tasks = self._db.execute(COVERAGE).data()
+        presented = [present(row) for row in self._db.execute(COVERAGE).data()]
+        tasks = [task for task, _ in presented]
         by_id = {task["id"]: task for task in tasks}
-        qualified = {task["id"]: explain(task) for task in tasks}
-        for match in self._db.execute(NEAR_MISS).data():
-            task = by_id[match["task"]]
-            eligible = (match["record"], match["person"]) in qualified[match["related"]]
-            if task["status"] == "gap" and eligible:
-                task["near_miss"] = f"{match['name']} is a preferred future payee in your records. {match['explanation']}"
-                task["near_miss_url"] = match["url"]
+        qualified = {task["id"]: pairs for task, pairs in presented}
+        statuses = {task["id"]: task["status"] for task in tasks}
+        for identifier, miss in near_misses(statuses, qualified, self._db.execute(NEAR_MISS).data()).items():
+            by_id[identifier]["near_miss"] = miss
         people = self._db.execute("""
             MATCH (p:Person) RETURN p.id AS id,p.name AS name,p.role AS role,
-            p.available AS available,p.subject AS subject ORDER BY p.id
+            p.available AS available,p.subject AS subject,p.capacity AS capacity ORDER BY p.id
         """).data()
         records = self._db.execute("""
-            MATCH (r:Record)-[:NAMES]->(p:Person)
+            MATCH (r:Record)-[:NAMES]->(p:Person), (r)-[:GRANTS]->(a:Authority)-[:ISSUED_BY]->(ag:Agency)
             RETURN r.id AS id,r.name AS title,p.id AS person,r.status AS status,
-            r.valid_to AS end,r.valid_from AS start,r.duration AS duration ORDER BY r.id,p.id
+            r.valid_to AS end,r.valid_from AS start,r.duration AS duration,
+            a.time_limited AS time_limited, ag.name AS agency ORDER BY r.id,p.id
         """).data()
         return {"day": tasks[0]["day"], "people": people, "records": records, "tasks": tasks}
 
@@ -145,9 +166,11 @@ class Store:
         if not rows:
             raise ValueError("Unknown person.")
 
-    def edit(self, identifier, person, status, end):
+    def edit(self, identifier, person, status, end, open_ended=False):
         if not all(isinstance(value, str) for value in (identifier, person, status)):
             raise ValueError("Choose a record, named person and status.")
+        if type(open_ended) is not bool:
+            raise ValueError("Say whether the record has no end date with true or false.")
         if status not in {"active", "ended", "revoked"}:
             raise ValueError("Choose an active, ended or revoked record.")
         if end is not None:
@@ -158,17 +181,24 @@ class Store:
             MATCH (r:Record {id:$id})-[:NAMES]->(prior:Person), (p:Person {id:$person})
             WHERE p.subject = false
             MATCH (r)-[:GRANTS]->(a:Authority)
-            RETURN r.valid_from AS start,r.duration AS duration, a.id AS authority
+            RETURN r.valid_from AS start,r.duration AS duration, a.time_limited AS time_limited
         """, params).data()
         if not rows:
             raise ValueError("Choose an existing record and a named caregiver.")
         if len(rows) != 1:
             raise ValueError("This editor handles records with one named recipient.")
-        if end and rows[0]["authority"] == "ssa-planning":
-            raise ValueError("Advance designations have no time-based end date.")
+        if end and not rows[0]["time_limited"]:
+            raise ValueError("This kind of record has no time-based end date.")
         if end and rows[0]["start"] and end < rows[0]["start"]:
             raise ValueError("The end date must be on or after the start date.")
-        params["duration"] = "dated" if end else ("unknown" if rows[0]["duration"] == "unknown" else "open")
+        if end:
+            params["duration"] = "dated"
+        elif open_ended:
+            params["duration"] = "open"
+        elif rows[0]["duration"] == "dated":
+            raise ValueError("Enter the end date, or confirm the record grants permission with no end date.")
+        else:
+            params["duration"] = rows[0]["duration"]
         self._db.execute("""
             MATCH (r:Record {id:$id})-[old:NAMES]->(prior:Person), (p:Person {id:$person})
             DELETE old
