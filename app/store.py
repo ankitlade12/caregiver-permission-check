@@ -57,6 +57,17 @@ DESCRIPTIONS = {
 }
 
 
+FIXES = {
+    "agency-appoints": "{agency} appoints this. A family document cannot replace the appointment.",
+    "sign-now": "{subject} grants this by signing. {basis} {subject} can still sign.",
+    "sign-in-advance": "{subject} signs this ahead of time. {basis} {subject} can still sign,"
+                       " so it can be signed now.",
+    "signed-before": "{basis} {subject} can no longer sign,"
+                     " so only a document {subject} signed earlier counts.",
+    "cannot-sign": "{basis} {subject} can no longer sign. Ask {agency} what it accepts instead.",
+}
+
+
 def describe(row):
     ending = row["end_date"]
     return DESCRIPTIONS[row["finding"]].format(**row, end_phrase=f" on {ending}" if ending else "")
@@ -84,6 +95,10 @@ def explain(task):
             parts.append(row["details"])
         details.append(" ".join(parts))
     task["evidence"] = details
+    code, subject = task.pop("fix"), task.pop("subject")
+    basis = "In this scenario" if task["kind"] == "scenario" else "Your records show"
+    text = FIXES[code].format(agency=task["agency"], subject=subject, basis=basis)
+    task["fix"] = {"code": code, "text": text}
     task["near_miss"] = None
     return {(row["record"], row["person_id"]) for row in rows if row["finding"] == "valid"}
 

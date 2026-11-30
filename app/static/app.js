@@ -58,6 +58,7 @@ function explain(task) {
   const entries = [
     ["Agency", task.agency],
     ["Required permission", task.authority],
+    ["Who can grant it", task.fix.text],
     ["Evidence in your records", task.evidence],
     ["Next step", task.next_step],
     ["Official guidance", task.source],
@@ -97,7 +98,9 @@ function renderTask(task, open) {
       nearMiss.append(" ", source);
     }
     article.append(nearMiss);
-    if (task.next_step) article.append(element("p", "Next step: " + task.next_step, "reason"));
+  }
+  if (task.status !== "covered") {
+    article.append(element("p", task.fix.text, "reason"), element("p", "Next step: " + task.next_step, "reason"));
   }
   const actions = element("div", undefined, "row-actions");
   const toggle = element("button", "Why?", "why");

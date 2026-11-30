@@ -25,6 +25,46 @@ class RuleTests(unittest.TestCase):
         self.assertIn("Elena", task["near_miss"])
         self.assertIn("Maya", task["reason"])
 
+    def test_agency_appointment_gap_says_only_the_agency_can_appoint(self):
+        self.store.availability("maya", False)
+        for identifier, agency in (("ssa-payments", "Social Security"), ("va-payments", "VA")):
+            with self.subTest(task=identifier):
+                task = self.task(identifier)
+                self.assertEqual(task["status"], "gap")
+                self.assertEqual(task["fix"]["code"], "agency-appoints")
+                self.assertIn(agency, task["fix"]["text"])
+                self.assertIn("cannot replace", task["fix"]["text"])
+
+    def test_signed_authorization_gap_says_frank_can_still_sign(self):
+        self.store.availability("elena", False)
+        task = self.task("medicare-claims")
+        self.assertEqual(task["status"], "gap")
+        self.assertEqual(task["fix"]["code"], "sign-now")
+        self.assertIn("Frank", task["fix"]["text"])
+        self.assertIn("can still sign", task["fix"]["text"])
+
+    def test_advance_documents_depend_on_when_frank_can_sign(self):
+        self.store.edit("ssa-planning", "elena", "revoked", None)
+        planning = self.task("ssa-planning")
+        self.assertEqual(planning["status"], "gap")
+        self.assertEqual(planning["fix"]["code"], "sign-in-advance")
+        self.assertIn("can still sign", planning["fix"]["text"])
+        self.change("irs-incapacity", "status", "revoked")
+        scenario = self.task("irs-incapacity")
+        self.assertEqual(scenario["status"], "gap")
+        self.assertEqual(scenario["fix"]["code"], "signed-before")
+        self.assertIn("signed earlier", scenario["fix"]["text"])
+
+    def test_recorded_capacity_decides_which_rows_are_current(self):
+        self.store._db.execute("MATCH (p:Person {subject: true}) SET p.capacity = 'incapacity'")
+        tasks = {task["id"]: task for task in self.store.state()["tasks"]}
+        self.assertEqual(tasks["irs-capable"]["kind"], "scenario")
+        self.assertEqual(tasks["irs-incapacity"]["kind"], "current")
+        self.assertEqual(tasks["ssa-planning"]["kind"], "planning")
+        self.assertEqual(tasks["medicare-claims"]["fix"]["code"], "cannot-sign")
+        self.assertIn("Your records show Frank can no longer sign", tasks["medicare-claims"]["fix"]["text"])
+        self.assertIn("In this scenario Frank can still sign", tasks["irs-capable"]["fix"]["text"])
+
     def test_ssa_preference_is_planning(self):
         self.assertEqual(self.task("ssa-planning")["kind"], "planning")
         self.store.edit("ssa-planning", "elena", "revoked", None)
