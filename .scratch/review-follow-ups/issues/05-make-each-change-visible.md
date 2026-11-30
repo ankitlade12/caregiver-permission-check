@@ -4,10 +4,14 @@
 
 **Blocked by:** 03
 
-**Status:** ready-for-agent
+**Status:** closed
 
-- [ ] Rows that changed are marked until the next change.
-- [ ] The coverage line names each gap as a link to its row.
-- [ ] The screen-reader announcement names the tasks that changed.
-- [ ] The availability panel stays in view on wide screens.
-- [ ] Planning and scenario rows have their own badges, distinct from current coverage.
+- [x] Rows that changed are marked until the next change.
+- [x] The coverage line names each gap as a link to its row.
+- [x] The screen-reader announcement names the tasks that changed.
+- [x] The availability panel stays in view on wide screens.
+- [x] Planning and scenario rows have their own badges, distinct from current coverage.
+
+## Comments
+
+Closed by the commit "Make each change visible". The critique's two isolated assessments, run on November 30, stood in for the layout command's assessment pair. Verified in headless Chromium at 1440×900 and 390×844 with Maya unavailable. The layout-scoped detector scan is clean.

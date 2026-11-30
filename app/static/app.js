@@ -2,17 +2,29 @@
 
 const byId = (id) => document.getElementById(id);
 const form = byId("record-form");
-const statusLabels = {
-  covered: "Covered in your records",
-  check: "Check with the agency",
-  gap: "No one in your records",
+const badgeLabels = {
+  current: {covered: "Covered in your records", gap: "No one in your records"},
+  planning: {covered: "Preference in your records", gap: "No preference in your records"},
+  scenario: {covered: "Scenario: covered in your records", gap: "Scenario: no one in your records"},
 };
 const kindLabels = {
-  planning: "Planning record · future preference",
-  scenario: "Alternate scenario · outside current coverage",
+  planning: "Planning record · not counted in coverage",
+  scenario: "Scenario · not counted in current coverage",
 };
 let state;
 let saving = false;
+let changedFrom = new Map();
+
+function badgeText(task) {
+  if (task.status !== "check") return badgeLabels[task.kind][task.status];
+  return (task.kind === "scenario" ? "Scenario: check with " : "Check with ") + task.agency;
+}
+
+function coverageSummary() {
+  const current = state.tasks.filter((task) => task.kind === "current");
+  const count = current.filter((task) => task.status === "covered").length;
+  return {current, count, text: count + " of " + current.length + " current tasks covered in your records."};
+}
 
 function element(tag, text, className) {
   const node = document.createElement(tag);
@@ -80,14 +92,20 @@ function explain(task) {
   return panel;
 }
 
-function renderTask(task, open) {
+function renderTask(task, open, changedLabel) {
   const article = element("article", undefined, "task");
+  article.id = "task-" + task.id;
+  article.tabIndex = -1;
+  article.setAttribute("aria-labelledby", "title-" + task.id);
   const top = element("div", undefined, "row-top");
   const heading = element("div");
-  heading.append(element("h4", task.title));
+  const title = element("h4", task.title);
+  title.id = "title-" + task.id;
+  heading.append(title);
   if (kindLabels[task.kind]) heading.append(element("span", kindLabels[task.kind], "kind"));
-  const statusText = task.status === "check" ? "Check with " + task.agency : statusLabels[task.status];
-  top.append(heading, element("span", statusText, "status " + task.status));
+  if (changedLabel) heading.append(element("span", "Changed from “" + changedLabel + "”", "changed-note"));
+  const outline = task.kind === "current" ? "" : " outline";
+  top.append(heading, element("span", badgeText(task), "status " + task.status + outline));
   const reason = task.status === "check" ? "In your records: " + task.reason : task.reason;
   article.append(top, element("p", reason, "reason"));
   if (task.near_miss) {
@@ -129,16 +147,30 @@ function renderTasks() {
       }
       groups.set(task.agency, group);
     }
-    const previous = byId("evidence-" + task.id);
-    groups.get(task.agency).append(renderTask(task, Boolean(previous && !previous.hidden)));
+    const openPanel = byId("evidence-" + task.id);
+    groups.get(task.agency).append(renderTask(task, Boolean(openPanel && !openPanel.hidden), changedFrom.get(task.id)));
   }
   byId("task-list").replaceChildren(...groups.values());
-  const current = state.tasks.filter((task) => task.kind === "current");
-  const count = current.filter((task) => task.status === "covered").length;
-  byId("coverage").replaceChildren(
+  const {current, count} = coverageSummary();
+  const coverage = byId("coverage");
+  coverage.replaceChildren(
     element("strong", count + " of " + current.length + " current tasks covered"),
     document.createTextNode(" in your records."),
   );
+  const uncovered = current.filter((task) => task.status !== "covered");
+  if (uncovered.length) coverage.append(" Not covered: ");
+  uncovered.forEach((task, index) => {
+    const link = element("a", task.title);
+    link.href = "#task-" + task.id;
+    link.addEventListener("click", (event) => {
+      event.preventDefault();
+      const row = byId("task-" + task.id);
+      row.scrollIntoView({block: "start"});
+      row.focus({preventScroll: true});
+    });
+    coverage.append(index ? ", " : "", link);
+  });
+  if (uncovered.length) coverage.append(".");
   byId("as-of").textContent = "As of " + dateLabel(state.day);
 }
 
@@ -183,6 +215,7 @@ async function load() {
   byId("load-status").textContent = "Opening the family binder…";
   try {
     state = await request("state");
+    changedFrom = new Map();
     render();
   } catch (error) {
     showError(byId("load-error"), "The binder could not be opened. Check that the local server is running and try again.");
@@ -195,6 +228,7 @@ async function load() {
 async function refreshConflict(errorArea) {
   try {
     state = await request("state");
+    changedFrom = new Map();
     render();
     if (byId("editor").open) populateRecord();
     showError(errorArea, "Another tab changed the binder. The latest records are shown. Review them and reapply your change.");
@@ -210,9 +244,14 @@ async function save(path, data, errorArea, message) {
   controls.forEach((control) => { control.disabled = true; });
   showError(errorArea, "");
   try {
+    const before = new Map(state.tasks.map((task) => [task.id, {status: task.status, label: badgeText(task)}]));
     state = await request(path, data);
+    const moved = state.tasks.filter((task) => before.has(task.id) && before.get(task.id).status !== task.status);
+    changedFrom = new Map(moved.map((task) => [task.id, before.get(task.id).label]));
     render();
-    byId("announcement").textContent = message + " " + byId("coverage").textContent;
+    const changes = moved.map((task) => task.title + " is now " + badgeText(task));
+    byId("announcement").textContent = [message, coverageSummary().text,
+      changes.length ? "Changed: " + changes.join("; ") + "." : "No task changed status."].join(" ");
     return true;
   } catch (error) {
     if (error.status === 409 || error.status === 412) {
