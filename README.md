@@ -6,11 +6,11 @@ Frank, Maya, Elena and all records are fictional. The app presents legal informa
 
 ## Run locally
 
-Use Python 3.11 on macOS or Linux. From this directory:
+Use uv on macOS or Linux. From this directory:
 
 ```sh
-python3.11 -m venv .venv
-.venv/bin/python -m pip install -r requirements.txt
+uv venv --python 3.11 .venv
+uv pip install --python .venv/bin/python -r requirements.txt
 .venv/bin/python -m app.server
 ```
 
