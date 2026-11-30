@@ -20,7 +20,7 @@ Families assume a power of attorney covers everything, but each federal agency r
 - **Advance designation is only a preference.** A parent can name up to three people as future payees, but SSA still evaluates them and makes the appointment itself ([SSA advance designation](https://www.ssa.gov/payee/advance_designation.htm)).
 - **Medicare.** 1-800-MEDICARE needs a written authorization on form CMS-10106 before it shares information with anyone else, and the form sets how long that lasts ([CMS-10106](https://www.cms.gov/cms10106-authorization-disclose-personal-health-information)).
 - **VA.** VA shares benefit information with a third party only under its own form 21-0845, and it keeps one such form on file at a time ([VA Form 21-0845](https://www.va.gov/find-forms/about-form-21-0845/)).
-- **IRS.** A taxpayer who has lost capacity cannot sign Form 2848, and an existing one is usually voided at that point. A durable power of attorney can fill the gap only if it meets IRS requirements ([Taxpayer Advocate](https://www.taxpayeradvocate.irs.gov/news/nta-blog/when-to-use-a-durable-power-of-attorney-to-authorize-representation-before-the-irs/)).
+- **IRS.** A taxpayer who has lost capacity cannot sign Form 2848, and an existing one is usually voided at that point. A durable power of attorney can fill the gap only if it meets IRS requirements ([Taxpayer Advocate](https://www.taxpayeradvocate.irs.gov/news/nta-blog/nta-blog-when-to-use-a-durable-power-of-attorney-to-authorize-representation-before-the-irs/2022/10/)).
 
 SSA reports that more than eight million beneficiaries need help managing their payments. Families usually learn these rules during a crisis, when the parent can no longer sign anything and the one relative with authority is unreachable.
 
@@ -53,20 +53,20 @@ The build covers four agencies and ten tasks, deep enough that the graph does re
 
 ## Rules table
 
-Each row becomes one Task node linked to the authority it requires and to its source. Rows marked "verify" need the official page opened and linked before they ship.
+Each row becomes one Task node linked to the authority it requires and to its source. Every row's official source was opened and checked on November 30, 2026. The consolidated review records what each source supports.
 
 | # | Agency | Task | Authority required | How it is obtained | Source |
 | --- | --- | --- | --- | --- | --- |
 | 1 | SSA | Manage monthly benefit payments | Representative payee | SSA appoints after an application. A power of attorney does not count. | [SSA payee FAQ](https://www.ssa.gov/payee/faqrep.htm) |
 | 2 | SSA | Be considered first as a future payee | Advance designation | Parent names up to three people while capable. It is a preference, not an appointment. | [SSA advance designation](https://www.ssa.gov/payee/advance_designation.htm) |
-| 3 | SSA | Represent the parent in a claim or appeal | Appointed representative (form SSA-1696) | Parent signs. | Verify on ssa.gov |
+| 3 | SSA | Represent the parent in a claim or appeal | Appointed representative (form SSA-1696) | Parent signs. | [SSA appointment of a representative](https://www.ssa.gov/forms/ssa-1696.html) |
 | 4 | Medicare | Discuss claims with 1-800-MEDICARE | Authorization on form CMS-10106 | Parent signs. The form sets scope and end date. | [CMS-10106](https://www.cms.gov/cms10106-authorization-disclose-personal-health-information) |
 | 5 | VA | Get benefit or claim information | Authorization on VA Form 21-0845 | Veteran signs. One form on file at a time. | [VA Form 21-0845](https://www.va.gov/find-forms/about-form-21-0845/) |
 | 6 | VA | Prepare and present a claim | Representative on VA Form 21-22a | Veteran signs. | [38 CFR 14.631](https://www.ecfr.gov/current/title-38/chapter-I/part-14/subject-group-ECFRe2d861683c66a39/section-14.631) |
-| 7 | VA | Manage VA benefit payments | VA fiduciary | VA appoints. A financial power of attorney alone is not recognized. | [UC Law SF handout](https://www.uclawsf.edu/wp-content/uploads/2024/02/DCA-Advance-Care-Planning-Handout.pdf); verify on va.gov |
-| 8 | IRS | Receive the parent's tax information | Form 8821 | Parent signs. | Verify on irs.gov |
+| 7 | VA | Manage VA benefit payments | VA fiduciary | VA appoints. A financial power of attorney alone is not recognized. | [VA fiduciary selection](https://www.benefits.va.gov/fiduciary/beneficiary.asp) |
+| 8 | IRS | Receive the parent's tax information | Form 8821 | Parent signs. | [IRS Form 8821](https://www.irs.gov/forms-pubs/about-form-8821) |
 | 9 | IRS | Represent a capable parent | Form 2848 | Parent signs. | [IRS OPR note](https://www.irs.gov/pub/opr-taxpros/durable-poa-in-lieu-of-2848.pdf) |
-| 10 | IRS | Represent a parent who has lost capacity | Durable power of attorney that meets IRS requirements, with Form 2848 completed by the agent | Signed earlier, while the parent was capable. | [Taxpayer Advocate](https://www.taxpayeradvocate.irs.gov/news/nta-blog/when-to-use-a-durable-power-of-attorney-to-authorize-representation-before-the-irs/) |
+| 10 | IRS | Represent a parent who has lost capacity | Durable power of attorney that meets IRS requirements, with Form 2848 completed by the agent | Signed earlier, while the parent was capable. | [Taxpayer Advocate](https://www.taxpayeradvocate.irs.gov/news/nta-blog/nta-blog-when-to-use-a-durable-power-of-attorney-to-authorize-representation-before-the-irs/2022/10/) |
 
 Two patterns in this table drive the product. Some authority comes from the parent's signature and so must be arranged while the parent is capable (rows 3, 4, 5, 6, 8, 9). Other authority comes only from an agency's appointment (rows 1 and 7), so no family document can substitute for it.
 
@@ -191,16 +191,16 @@ The judges' gallery has no entry in this space. The closest is VisitFallback, wh
 
 ## Hackathon rules and judging
 
-The concept complies with the [official rules](https://relate.devpost.com/rules). Everything below is still to do, because nothing is built yet.
+The concept complies with the [official rules](https://relate.devpost.com/rules). Status on November 30, 2026: the repository covers the checked items. The rest need the team.
 
-- [ ] Project started on or after November 11, 2026. Ours starts November 30. Disclose any reused code or libraries.
+- [x] Project started on or after November 11, 2026. Ours starts November 30. Disclose any reused code or libraries.
 - [ ] Public GitHub repository with the topic `relate`, kept public and tagged through the winner announcement on December 17.
-- [ ] README covering the use case, how and why we use Relate, the storage mode, setup steps and where the data lives.
-- [ ] A persistent Relate store in the repository that judges can inspect.
-- [ ] Working code with Relate actually running.
-- [ ] Demo video of at most two minutes, viewable without a login.
-- [ ] A statement of the Relate capabilities, third party tools and AI tools used, including any significant AI assistance.
-- [ ] Fictional data only. The rules say not to use sensitive, regulated or production data.
+- [x] README covering the use case, how and why we use Relate, the storage mode, setup steps and where the data lives.
+- [x] A persistent Relate store in the repository that judges can inspect.
+- [x] Working code with Relate actually running.
+- [ ] Demo video of at most two minutes, viewable without a login. A 90-second local video exists. It must be re-recorded on the final UI and uploaded.
+- [x] A statement of the Relate capabilities, third party tools and AI tools used, including any significant AI assistance.
+- [x] Fictional data only. The rules say not to use sensitive, regulated or production data.
 - [ ] Team of one to four, each person on one team only. Check every member against the exclusions for Neo4j staff, government agency staff and their households.
 - [ ] Submit on Devpost before December 11 at 6:00 p.m. Pacific, which is 8:00 p.m. in Chicago.
 

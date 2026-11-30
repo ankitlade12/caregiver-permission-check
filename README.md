@@ -1,8 +1,25 @@
 # Caregiver Permission Check
 
-When Maya is away, can her sister Elena call Medicare for their father? Can she manage his Social Security payments? This local demo follows each task through a Relate graph to the required authority, the family's recorded evidence, an available person and the agency source.
+When Maya is away, can her sister Elena call Medicare for their father, Frank? Can she manage his Social Security payments? This local app answers that for ten federal tasks. It follows each task through a graph to the permission the agency requires, the family record that grants it, the person the record names, and the official source for the rule.
 
-Frank, Maya, Elena and all records are fictional. The app presents legal information about the documented pathways in this example. Confirm individual circumstances with the relevant agency. The demo uses a fixed evaluation date of **November 30, 2026** so the walkthrough remains repeatable.
+Frank, Maya, Elena and every record are fictional. The app applies each agency's published rule to the family's own records. It is legal information, not legal advice: confirm individual circumstances with the agency. The demo judges every date against a fixed day, **November 30, 2026**, so the walkthrough always gives the same answers.
+
+## Why Relate
+
+[Relate](https://github.com/relatedb/relate) is an embedded graph database that runs Cypher queries. The answer to "who can do this task?" is a path:
+
+**task → required permission → family record → named person → official source**
+
+Relate stores that path as nodes and relationships and checks it in one query. Most of what matters lives on that path:
+
+- whether the person is available;
+- whether the record has started, ended or been revoked;
+- whether it covers the right matter and tax year;
+- who can grant the permission (Frank by signing, or the agency by appointing).
+
+The rules are data in the graph too: each permission carries its own checks, time limit and sources. You can query them in Relate without reading any application code. The app has no LLM, needs no API key, and always gives the same answer for the same records.
+
+**Storage mode: a single file.** Relate keeps the whole graph in one `.rl` file. The app ships its starting graph as `data/family.rl`, so anyone can open exactly the store the app uses.
 
 ## Run locally
 
@@ -14,56 +31,104 @@ uv pip install --python .venv/bin/python -r requirements.txt
 .venv/bin/python -m app.server
 ```
 
-Open [the family binder](http://127.0.0.1:8080). The first launch copies the shipped graph from `data/family.rl` into `.demo/family.rl`. Edits persist there. **Reset demo** restores the starting fictional records. Use `--port 8090` to choose another local port or `--store /path/to/demo.rl` for a separate working copy. No account, API key or model service is required.
+Open [the family binder](http://127.0.0.1:8080), the app's one page. On first launch the app copies the shipped graph, `data/family.rl`, to a working copy, `.demo/family.rl`. The page edits only the working copy, and **Reset demo** copies the shipped graph over it again. No account, API key or model service is needed.
+
+Options: `--port 8090` picks another local port, and `--store /path/to/demo.rl` uses a different working copy. The server listens only on this machine (127.0.0.1).
+
+If the server reports that the working copy "does not match the current demo", the copy was made before the graph's structure last changed. Stop the server and run `.venv/bin/python -m app.server reset` to replace it with the shipped records.
 
 [Watch the 90-second narrated walkthrough](demo/walkthrough.mp4).
 
+## What the page shows
+
+Each task row shows one of three **statuses**. The coverage line counts only current tasks.
+
+| Status | When | Example |
+|---|---|---|
+| **Covered in your records** | An available person holds a current record that passes every check for the task. | Elena's Medicare authorization covers the 1-800-MEDICARE call. |
+| **Check with the agency** | No record covers the task, but one comes close: it has ended, or its dates, scope or qualification are unclear, or two forms conflict. Only the agency knows what it holds on file. | Elena's authorization ended November 23, so the row reads "Check with Medicare". |
+| **No one in your records** | No available person holds a record that could cover the task. | Maya is the SSA payee, and Maya is away. |
+
+The page says "in your records" because it knows only what the family recorded, not what the agency has on file.
+
+Two rows are not counted as current tasks:
+
+- **Planning record:** a preference for the future, such as Frank's SSA advance designation. It is not a permission to act now.
+- **Scenario:** a task that applies only if Frank's recorded capacity changes, such as IRS representation after he can no longer sign.
+
+Every row that is not covered also shows:
+
+- **Who can grant it:** whether Frank can still sign a new form, or only the agency can appoint someone. A family document cannot replace an SSA payee or a VA fiduciary appointment.
+- **Next step:** what to ask the agency.
+- **Near-miss**, when one applies: a record the family might mistake for the one needed. Elena's SSA advance designation looks like permission to manage Frank's payments, but SSA must still appoint a payee.
+
+**Why?** opens the full path for any task, from the task to its sources. It marks the record where the chain breaks, and every record in it has an **Edit this record** button.
+
 ## Try the family handoff
 
-1. Start with both daughters available. Eight current tasks have coverage. A separate SSA preference and a hypothetical IRS incapacity scenario bring the total to ten rows.
-2. Mark Maya unavailable. The SSA and VA payment tasks lose their appointed holder. The Medicare claims call stays covered through Elena.
-3. Open the explanation for SSA payments. Elena appears in Frank’s recorded preferences for a future payee. SSA makes the appointment. Follow the official source to see that distinction.
-4. In **Edit records**, select Elena’s Medicare authorization and set its end date to November 23, 2026. Save. Medicare now asks for an agency check, while the SSA payment gap persists.
-5. Stop the server with Ctrl-C. Inspect the exact same edited store with either command below. Start the app again to resume, or use **Reset demo** to repeat.
+1. Start with both daughters available. All eight current tasks are covered.
+2. Under **Who's available?**, switch Maya off. SSA payments and VA payments change to "No one in your records", and the page marks both rows as changed. The Medicare call stays covered through Elena.
+3. Open **Why?** on SSA payments. Maya's payee notice is the record where the chain breaks. Elena's advance designation appears as a near-miss: SSA must still appoint a payee.
+4. Open **Why?** on the Medicare call and choose **Edit this record**. Set the end date to November 23, 2026, which is before the evaluation day, and save. The call changes to "Check with Medicare". SSA payments stays a gap.
+5. Stop the server with Ctrl-C. Inspect the same edited store with either command below. Start the server again to carry on, or use **Reset demo** to start over.
 
 ```sh
 .venv/bin/python -m app.server inspect
 relate query --database .demo/family.rl --read-only --json < graph/queries.cypher
 ```
 
-The second command uses the optional [Relate 1.4.0 native CLI](https://github.com/relatedb/relate/releases/tag/v1.4.0). It runs the same coverage and evidence query as the app. For a read-only MCP client, use `relate serve --database .demo/family.rl --mcp stdio --read-only` with the UI closed. The HTTP app only binds to loopback.
+`inspect` prints the same data the page receives. The second command runs the coverage query on its own. It needs the optional [Relate 1.4.0 command-line tool](https://github.com/relatedb/relate/releases/tag/v1.4.0) and prints the raw rows the app turns into sentences. To let an MCP client read the graph, run `relate serve --database .demo/family.rl --mcp stdio --read-only`. Stop the app server first, because the app keeps the store open, and locked, while it runs.
 
 ## Expected results
 
-The table gives the expected results after each step on the shipped graph. The two noncurrent rows remain visible and are excluded from the current-task total.
+Cells shorten the badges on the page:
+
+- **Covered** is "Covered in your records".
+- **No one** is "No one in your records".
+- **Preference recorded** is "Preference in your records".
+- **Scenario covered** is "Scenario: covered in your records".
 
 | Task | Starting records | Maya away | Medicare record ended |
 |---|---|---|---|
-| SSA monthly payments | Covered | Gap | Gap |
-| SSA future payee preference · planning | Recorded | Recorded | Recorded |
+| SSA monthly payments | Covered | No one | No one |
+| SSA future payee preference · planning | Preference recorded | Preference recorded | Preference recorded |
 | SSA appeal representation | Covered | Covered | Covered |
 | Medicare claims call | Covered | Covered | Check with Medicare |
 | VA claim information | Covered | Covered | Covered |
 | VA claim representation | Covered | Covered | Covered |
-| VA benefit payments | Covered | Gap | Gap |
+| VA benefit payments | Covered | No one | No one |
 | IRS tax information | Covered | Covered | Covered |
 | IRS representation while capable | Covered | Covered | Covered |
-| IRS representation if capacity is lost · hypothetical | Covered in scenario | Covered in scenario | Covered in scenario |
+| IRS representation if capacity is lost · scenario | Scenario covered | Scenario covered | Scenario covered |
+| **Current tasks covered** | **8 of 8** | **6 of 8** | **5 of 8** |
 
-## Graph and tests
+A test replays this table step by step, so the suite fails if any status changes.
 
-Each task belongs to an agency and requires a specific authority. The authority cites its source. Each record grants an authority and names its holder. The app checks availability, status, effective dates, scope and applicable qualifications, keeping rejected evidence for the explanation. A sourced relationship between the SSA preference and appointment supports the near-miss message.
+## How it decides
 
-The [fixture](graph/seed.cypher) defines the four agencies, family and ten rules. The [coverage query](graph/queries.cypher) returns each status and supporting evidence. The [near-miss query](graph/near_miss.cypher) returns candidates for the specific pair a family might confuse. The app uses the coverage findings to suppress stale candidates and shows the explanation only for a gap. The evaluator can read records with multiple named recipients. The editor handles the single-recipient records supplied in the demo. Runtime changes update the embedded Relate database and rerun the queries.
+The **coverage query**, [graph/queries.cypher](graph/queries.cypher), makes every coverage decision. For each task it checks every record that grants the required permission against the evaluation day: start date, availability, status, scope, tax period and the permission's own checks. Each record gets a finding, such as "valid", "unavailable" or "ended". The task's status comes from the best finding, and the query also returns who can grant the permission.
 
-Rebuild in a **new** location and run the tests from the project root:
+The Python store, [app/store.py](app/store.py), only turns those findings into sentences. The page, and `inspect`, show what the store returns. The [near-miss query](graph/near_miss.cypher) finds commonly confused permission pairs, such as the SSA designation and the SSA appointment. The store shows one only on a task with no coverage, and only for a record that would otherwise be valid.
+
+The [seed](graph/seed.cypher) builds the shipped graph from scratch: four agencies, the family, ten tasks with their rules and sources, and the family's records. `data/family.rl` is the seed's output, committed so the app needs no build step. To change a rule, edit the seed, rebuild the shipped graph and commit both files. A test fails whenever the two disagree.
+
+The store refuses to open a graph missing the rule data the query relies on, and names what is missing. [GLOSSARY.md](GLOSSARY.md) defines the terms, and [docs/adr/0001](docs/adr/0001-rules-live-in-the-graph.md) records why the rules live in the graph.
+
+Rebuild a store from the seed and run the tests:
 
 ```sh
-.venv/bin/python -m app.server seed --store .demo/rebuilt.rl
-.venv/bin/python -m app.server inspect --store .demo/rebuilt.rl
+store="$(mktemp -d)/rebuilt.rl"
+.venv/bin/python -m app.server seed --store "$store"
+.venv/bin/python -m app.server inspect --store "$store"
 .venv/bin/python -m unittest discover -s tests -v
 ```
 
+`seed` refuses to overwrite an existing file, so each rebuild uses a new temporary path. The tests run offline in under a second and need no model, key or network.
+
 ## Tools and authorship
 
-The application uses the Relate Python binding 1.4.0, the Python standard library, HTML, CSS and JavaScript. Codex assisted with the engineering review, implementation, tests and walkthrough. Development used Matt Pocock’s engineering skills, EGM, UB Mode, Impeccable, Headroom and TokenEconomizer. Browser verification uses Playwright. The local video uses screen captures of the running app, macOS synthesized narration and FFmpeg. The rule sources and their scope are documented in the [engineering review](reviews/consolidated_review_report.md).
+The app uses the Relate Python binding 1.4.0, the Python standard library, HTML, CSS and JavaScript.
+
+AI coding assistants did a significant share of the work. Codex and Claude Code both assisted with the engineering review, implementation, tests and walkthrough. Development also used Matt Pocock's engineering skills, EGM, UB Mode, Impeccable, Headroom and TokenEconomizer.
+
+Browser checks use Playwright. The local video uses screen captures of the running app, macOS synthesized narration and FFmpeg. Where each rule comes from, and its scope, is recorded in the [engineering review](reviews/consolidated_review_report.md).
