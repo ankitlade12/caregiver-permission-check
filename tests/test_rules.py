@@ -1,0 +1,201 @@
+import tempfile
+import unittest
+from pathlib import Path
+
+from app.store import Store, seed
+
+
+class RuleTests(unittest.TestCase):
+    def setUp(self):
+        directory = tempfile.TemporaryDirectory()
+        self.addCleanup(directory.cleanup)
+        self.path = Path(directory.name) / "family.rl"
+        seed(self.path)
+        self.store = Store(self.path)
+        self.addCleanup(self.store.close)
+
+    def task(self, identifier):
+        return next(row for row in self.store.state()["tasks"] if row["id"] == identifier)
+
+    def test_ssa_payments_need_appointment(self):
+        self.assertEqual(self.task("ssa-payments")["status"], "covered")
+        self.store.availability("maya", False)
+        task = self.task("ssa-payments")
+        self.assertEqual(task["status"], "gap")
+        self.assertIn("Elena", task["near_miss"])
+        self.assertIn("Maya", task["reason"])
+
+    def test_ssa_preference_is_planning(self):
+        self.assertEqual(self.task("ssa-planning")["kind"], "planning")
+        self.store.edit("ssa-planning", "elena", "revoked", None)
+        self.store.availability("maya", False)
+        self.assertEqual(self.task("ssa-planning")["status"], "gap")
+        self.assertFalse(self.task("ssa-payments")["near_miss"])
+
+    def test_ssa_claim_requires_qualified_named_representative(self):
+        original = self.record("ssa-claim")
+        other = "elena" if original["person"] == "maya" else "maya"
+        self.store.edit("ssa-claim", other, "active", original["end"])
+        self.assertEqual(self.task("ssa-claim")["status"], "check")
+
+    def record(self, identifier):
+        return next(row for row in self.store.state()["records"] if row["id"] == identifier)
+
+    def test_medicare_end_is_inclusive(self):
+        self.store.availability("maya", False)
+        self.store.edit("medicare-claims", "elena", "active", "2026-11-30")
+        self.assertEqual(self.task("medicare-claims")["status"], "covered")
+        self.store.edit("medicare-claims", "elena", "active", "2026-11-29")
+        task = self.task("medicare-claims")
+        self.assertEqual(task["status"], "check")
+        self.assertIn("2026-11-29", task["reason"])
+        self.assertEqual(self.task("ssa-payments")["status"], "gap")
+
+    def test_va_disclosure_names_a_recipient(self):
+        self.store.edit("va-information", "elena", "active", None)
+        self.store.availability("elena", False)
+        self.assertEqual(self.task("va-information")["status"], "gap")
+
+    def test_va_claim_requires_qualified_representative(self):
+        self.change("va-claim", "qualification", "unknown")
+        self.assertEqual(self.task("va-claim")["status"], "check")
+
+    def test_va_payments_need_fiduciary_appointment(self):
+        self.change("va-payments", "status", "revoked")
+        self.assertEqual(self.task("va-payments")["status"], "gap")
+        self.assertFalse(self.task("va-payments")["near_miss"])
+
+    def test_irs_information_must_match_matter(self):
+        self.change("irs-information", "matter", "unrelated")
+        self.assertEqual(self.task("irs-information")["status"], "gap")
+
+    def test_irs_representation_must_match_period(self):
+        self.change("irs-capable", "period", "2024")
+        self.assertEqual(self.task("irs-capable")["status"], "gap")
+
+    def test_irs_incapacity_requires_document_bundle(self):
+        self.assertEqual(self.task("irs-incapacity")["kind"], "scenario")
+        self.change("irs-incapacity", "bundle", "incomplete")
+        self.assertEqual(self.task("irs-incapacity")["status"], "check")
+
+    def change(self, identifier, field, value):
+        self.store._db.execute(
+            "MATCH (r:Record {id:$id}) SET r." + field + " = $value",
+            {"id": identifier, "value": value},
+        )
+
+    def test_start_duration_and_scope(self):
+        self.change("medicare-claims", "valid_from", "2026-12-01")
+        self.assertEqual(self.task("medicare-claims")["status"], "gap")
+        self.change("medicare-claims", "valid_from", "2026-11-30")
+        self.assertEqual(self.task("medicare-claims")["status"], "covered")
+        self.change("medicare-claims", "duration", "unknown")
+        self.assertEqual(self.task("medicare-claims")["status"], "check")
+        self.change("medicare-claims", "scope", "outside")
+        self.assertEqual(self.task("medicare-claims")["status"], "gap")
+
+    def test_reject_partial_edit_and_invalid_date(self):
+        before = self.record("medicare-claims")
+        for person, status, end in [
+            ("missing", "active", None), ("elena", "invalid", None),
+            ("maya", "active", "2026-02-31"), ("maya", "active", "1900-01-01"),
+        ]:
+            with self.assertRaises(ValueError):
+                self.store.edit("medicare-claims", person, status, end)
+            self.assertEqual(before, self.record("medicare-claims"))
+
+    def test_all_rules_have_evidence_and_sources(self):
+        state = self.store.state()
+        self.assertEqual(state["day"], "2026-11-30")
+        self.assertEqual(len(state["tasks"]), 10)
+        for task in state["tasks"]:
+            with self.subTest(task=task["id"]):
+                self.assertEqual(task["status"], "covered")
+                self.assertTrue(task["next_step"])
+                self.assertTrue(task["evidence"])
+                self.assertTrue(task["url"].startswith("https://"))
+
+    def test_persisted_changes_leave_rebuilt_fixture_pristine(self):
+        self.store.availability("maya", False)
+        self.store.close()
+        self.store = Store(self.path)
+        self.addCleanup(self.store.close)
+        self.assertEqual(self.task("ssa-payments")["status"], "gap")
+        with self.assertRaises(FileExistsError):
+            seed(self.path)
+        self.assertEqual(self.task("ssa-payments")["status"], "gap")
+
+    def test_first_preference_and_recipient_validation(self):
+        self.change("ssa-planning", "designation_order", 2)
+        self.assertNotEqual(self.task("ssa-planning")["status"], "covered")
+        with self.assertRaises(ValueError):
+            self.store.edit("medicare-claims", "frank", "active", None)
+        with self.assertRaises(ValueError):
+            self.store.availability("maya", "false")
+        with self.assertRaises(ValueError):
+            self.store.availability("unknown", True)
+
+    def additional_record(self, identifier):
+        self.store._db.execute("""
+            MATCH (r:Record {id:$id})-[:GRANTS]->(a), (p:Person {id:'maya'})
+            CREATE (extra:Record)-[:GRANTS]->(a), (extra)-[:NAMES]->(p)
+            SET extra = properties(r), extra.id = 'second'
+        """, {"id": identifier})
+
+    def test_independent_expired_record_cannot_cancel_coverage(self):
+        self.additional_record("medicare-claims")
+        self.change("second", "valid_to", "2026-11-29")
+        task = self.task("medicare-claims")
+        self.assertEqual(task["status"], "covered")
+        self.assertIn("Elena", task["reason"])
+        self.assertNotIn("Maya", task["reason"])
+        self.assertEqual(len(task["evidence"]), 2)
+
+    def test_disclosure_conflict_requires_va_confirmation(self):
+        self.additional_record("va-information")
+        self.store.availability("maya", False)
+        self.assertEqual(self.task("va-information")["status"], "check")
+        self.change("second", "status", "revoked")
+        self.assertEqual(self.task("va-information")["status"], "covered")
+
+    def test_another_named_recipient_remains_eligible(self):
+        self.store._db.execute("""
+            MATCH (r:Record {id:'medicare-claims'}),(p:Person {id:'maya'})
+            CREATE (r)-[:NAMES]->(p)
+        """)
+        self.store.availability("elena", False)
+        task = self.task("medicare-claims")
+        self.assertEqual(task["status"], "covered")
+        self.assertIn("Maya", task["reason"])
+
+    def test_no_matching_record_preserves_task_and_source(self):
+        self.store._db.execute("MATCH (r:Record {id:'ssa-payments'}) DETACH DELETE r")
+        task = self.task("ssa-payments")
+        self.assertEqual(task["status"], "gap")
+        self.assertTrue(task["source"])
+        self.assertIn("Elena", task["near_miss"])
+
+    def test_future_preference_cannot_explain_current_appointment_gap(self):
+        self.change("ssa-planning", "valid_from", "2026-12-01")
+        self.store.availability("maya", False)
+        self.assertFalse(self.task("ssa-payments")["near_miss"])
+
+    def test_subject_cannot_provide_backup_or_expire_a_designation(self):
+        self.store._db.execute("""
+            MATCH (r:Record {id:'ssa-payments'})-[rel:NAMES]->(p),(f:Person {id:'frank'})
+            DELETE rel CREATE (r)-[:NAMES]->(f)
+        """)
+        self.assertEqual(self.task("ssa-payments")["status"], "gap")
+        with self.assertRaises(ValueError):
+            self.store.edit("ssa-planning", "elena", "active", "2026-12-15")
+
+    def test_every_va_recipient_unavailable_is_a_gap(self):
+        self.additional_record("va-information")
+        self.store.availability("maya", False)
+        self.store.availability("elena", False)
+        self.assertEqual(self.task("va-information")["status"], "gap")
+
+    def test_time_limit_follows_designation_authority(self):
+        self.additional_record("ssa-planning")
+        with self.assertRaises(ValueError):
+            self.store.edit("second", "maya", "active", "2027-01-01")

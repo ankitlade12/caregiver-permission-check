@@ -1,0 +1,68 @@
+<!doctype html>
+<html lang="en">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <meta name="theme-color" content="#23463d">
+  <title>Caregiver Permission Check</title>
+  <link rel="icon" href="data:,">
+  <link rel="stylesheet" href="/static/styles.css">
+  <script defer src="/static/app.js"></script>
+</head>
+<body>
+  <a class="skip" href="#tasks">Skip to task results</a>
+  <header class="mast"><div class="wrap mast-inner">
+    <div class="wordmark"><svg viewBox="0 0 32 32" width="32" height="32" aria-hidden="true" fill="none" stroke="currentColor" stroke-width="1.7"><path d="M3 8.5h8l3 3h15v15H3z"/><path d="M7 8.5v-4h17v7M7 17h13m-13 4h9"/></svg>Caregiver Permission Check</div>
+    <span class="demo">Fictional family demo</span>
+  </div></header>
+  <main class="wrap">
+    <section class="intro" aria-labelledby="intro-title">
+      <h1 id="intro-title">Frank’s care binder</h1>
+      <p>See who can help with Frank’s federal paperwork, based on the permissions in your records.</p>
+    </section>
+    <div id="load-status" role="status">Opening the family binder…</div>
+    <div id="load-error" role="alert" hidden></div>
+    <button id="retry" hidden>Try again</button>
+    <div id="workspace" class="workspace" hidden>
+      <aside aria-label="Family settings">
+        <section class="people-panel">
+          <h2>Who’s available?</h2>
+          <p>Change who can help to see which tasks still have coverage.</p>
+          <div id="people"></div>
+        </section>
+        <section class="file-panel">
+          <h2>Family records</h2>
+          <p>Update who is named, the record status or its end date.</p>
+          <button class="outline" id="edit">Edit records</button>
+          <button class="plain" id="reset">Reset demo</button>
+        </section>
+      </aside>
+      <section class="results" aria-labelledby="tasks">
+        <div class="results-head"><h2 id="tasks" tabindex="-1">Permission check</h2><span id="as-of"></span></div>
+        <p class="coverage" id="coverage"></p>
+        <div id="task-list"></div>
+      </section>
+    </div>
+    <div role="status" class="sr" id="announcement"></div>
+  </main>
+  <footer class="wrap"><strong>Caregiver Permission Check</strong><span>Fictional records. For legal information only. Confirm your situation with the agency.</span></footer>
+  <dialog id="editor" aria-labelledby="editor-title">
+    <form id="record-form">
+      <h2 id="editor-title">Edit a family record</h2>
+      <p>Changes apply to Frank’s fictional family records.</p>
+      <label>Family record<select name="id" required></select></label>
+      <label>Named person<select name="person" required></select></label>
+      <label>Record status<select name="status"><option value="active">Active</option><option value="ended">Ended</option><option value="revoked">Revoked</option></select></label>
+      <label>End date<input type="date" name="end" aria-describedby="date-hint"></label>
+      <small id="date-hint">Enter the end date shown in the family record.</small>
+      <label id="open-ended-label" hidden><input type="checkbox" id="open-ended"> The record explicitly grants permission with no end date.</label>
+      <p id="edit-error" role="alert" hidden></p>
+      <div class="actions"><button type="button" id="cancel">Cancel</button><button class="primary">Save changes</button></div>
+    </form>
+  </dialog>
+  <dialog id="reset-dialog" aria-labelledby="reset-title">
+    <h2 id="reset-title">Reset the demo?</h2><p>Restore the starting availability and family records. This replaces your demo edits.</p>
+    <p id="reset-error" role="alert" hidden></p>
+    <div class="actions"><button id="keep">Keep my changes</button><button id="confirm-reset" class="primary">Reset demo</button></div>
+  </dialog>
+</body></html>
