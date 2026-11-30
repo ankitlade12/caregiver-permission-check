@@ -4,9 +4,13 @@
 
 **Blocked by:** 04
 
-**Status:** ready-for-agent
+**Status:** closed
 
-- [ ] Each step of the path is a separate, labelled item, with no run-on sentences.
-- [ ] Every source is a link.
-- [ ] The next step appears once.
-- [ ] Keyboard and screen-reader users can follow the path.
+- [x] Each step of the path is a separate, labelled item, with no run-on sentences.
+- [x] Every source is a link.
+- [x] The next step appears once.
+- [x] Keyboard and screen-reader users can follow the path.
+
+## Comments
+
+Closed by the commit "Draw the Why? panel as the graph path". The user chose the vertical-path layout over a compact definition list. Checked in headless Chromium at 1440px and 390px, on a gap row and a covered row.

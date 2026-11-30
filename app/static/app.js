@@ -76,32 +76,58 @@ function sourceList(sources) {
   return items;
 }
 
+const verdicts = {
+  covered: "Covers this task",
+  check: "Ask the agency to confirm",
+  gap: "Doesn’t cover this task",
+};
+
+function step(label, ...content) {
+  const item = element("li", undefined, "step");
+  item.append(element("span", label, "step-label"), ...content);
+  return item;
+}
+
+function recordStep(item) {
+  const record = element("div", undefined, "record");
+  record.dataset.status = item.status;
+  if (item.title) {
+    record.append(element("p", item.title, "record-title"));
+    const holder = element("p", "Names " + item.person + " · ", "record-holder");
+    holder.append(element("strong", verdicts[item.status], "verdict"));
+    record.append(holder);
+  } else {
+    record.append(element("p", verdicts[item.status], "record-holder verdict"));
+  }
+  record.append(element("p", item.text, "record-finding"));
+  if (item.matter) record.append(element("p", "Matter: " + item.matter, "record-detail"));
+  if (item.details) record.append(element("p", item.details, "record-detail"));
+  return record;
+}
+
 function explain(task) {
   const panel = element("div", undefined, "evidence");
   panel.id = "evidence-" + task.id;
-  const list = element("dl");
-  const entries = [
-    ["Agency", task.agency],
-    ["Required permission", task.authority],
-    ["Who can grant it", task.fix.text],
-    ["Evidence in your records", task.evidence],
-    ["Next step", task.next_step],
-  ];
-  for (const [label, value] of entries) {
-    const detail = element("dd");
-    if (Array.isArray(value)) {
-      const items = element("ul");
-      for (const item of value) items.append(element("li", item));
-      detail.append(items);
-    } else {
-      detail.textContent = value;
-    }
-    list.append(element("dt", label), detail);
+  const path = element("ol", undefined, "path");
+  path.setAttribute("aria-label", "How this answer was reached");
+  path.append(
+    step("Task", element("p", task.title + " · " + task.agency)),
+    step("Requires", element("p", task.authority, "record-title"), element("p", task.fix.text)),
+    step(task.evidence.length > 1 ? "Records in your binder" : "Record in your binder",
+      ...task.evidence.map(recordStep)),
+  );
+  if (task.near_miss) {
+    const branch = element("div", undefined, "branch");
+    const text = element("p", task.near_miss.text);
+    const source = element("a", task.near_miss.source.title);
+    source.href = task.near_miss.source.url;
+    text.append(" ", source);
+    branch.append(element("p", "Often confused with this permission", "branch-label"), text);
+    path.lastChild.append(branch);
   }
-  const guidance = element("dd");
-  guidance.append(sourceList(task.sources));
-  list.append(element("dt", "Official guidance"), guidance);
-  panel.append(list);
+  if (task.status === "covered") path.append(step("Next step", element("p", task.next_step)));
+  path.append(step(task.sources.length > 1 ? "Sources" : "Source", sourceList(task.sources)));
+  panel.append(path);
   return panel;
 }
 

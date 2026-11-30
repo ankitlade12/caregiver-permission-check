@@ -98,9 +98,26 @@ FIXES = {
 }
 
 
+def long_date(iso):
+    day = date.fromisoformat(iso)
+    return f"{day:%B} {day.day}, {day.year}"
+
+
 def describe(row):
-    ending = row["end_date"]
-    return DESCRIPTIONS[row["finding"]].format(**row, end_phrase=f" on {ending}" if ending else "")
+    start, ending = row["start"], row["end_date"]
+    return DESCRIPTIONS[row["finding"]].format(
+        **dict(row, start=long_date(start) if start else start),
+        end_phrase=f" on {long_date(ending)}" if ending else "")
+
+
+def evidence_item(row):
+    """One record on the Why? path: what it is, whom it names, and whether it covers the task."""
+    matter = row["matter"]
+    if matter and row["period"]:
+        matter += f" ({row['period']})"
+    return {"record": row["record"], "title": row["title"], "person": row["person"],
+            "status": row["record_status"], "text": describe(row), "matter": matter,
+            "details": row["details"]}
 
 
 def present(row):
@@ -115,19 +132,7 @@ def present(row):
         reasons = [describe(row) for row in rows if row["record_status"] == status]
         reason = " ".join(dict.fromkeys(reasons))
     task["reason"] = reason
-    details = []
-    for row in rows:
-        if not row["record"]:
-            details.append(describe(row))
-            continue
-        parts = [row["title"], describe(row)]
-        if row["matter"]:
-            period = f" ({row['period']})" if row["period"] else ""
-            parts.append(f"Recorded matter: {row['matter']}{period}.")
-        if row["details"]:
-            parts.append(row["details"])
-        details.append(" ".join(parts))
-    task["evidence"] = details
+    task["evidence"] = [evidence_item(row) for row in rows]
     code, subject = task.pop("fix"), task.pop("subject")
     basis = "In this scenario" if task["kind"] == "scenario" else "Your records show"
     text = FIXES[code].format(agency=task["agency"], subject=subject, basis=basis)

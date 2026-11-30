@@ -91,7 +91,7 @@ class RuleTests(unittest.TestCase):
         self.store.edit("medicare-claims", "elena", "active", "2026-11-29")
         task = self.task("medicare-claims")
         self.assertEqual(task["status"], "check")
-        self.assertIn("2026-11-29", task["reason"])
+        self.assertIn("ended on November 29, 2026", task["reason"])
         self.assertEqual(self.task("ssa-payments")["status"], "gap")
 
     def test_va_disclosure_recipient_gains_no_representation_or_payments(self):
@@ -314,6 +314,18 @@ class RuleTests(unittest.TestCase):
                                   "time_limited", "agency"}, set(record))
         for person in state["people"]:
             self.assertLessEqual({"id", "name", "role", "available", "subject", "capacity"}, set(person))
+
+    def test_why_path_separates_each_record_from_its_finding(self):
+        self.store.availability("maya", False)
+        [item] = self.task("ssa-payments")["evidence"]
+        self.assertEqual(item["title"], "SSA payee appointment notice")
+        self.assertEqual((item["person"], item["status"]), ("Maya", "gap"))
+        self.assertEqual(item["text"], "Maya is unavailable.")
+        self.assertEqual(item["matter"], "Monthly retirement benefits")
+        self.store._db.execute("MATCH (r:Record {id:'ssa-payments'}) DETACH DELETE r")
+        [missing] = self.task("ssa-payments")["evidence"]
+        self.assertIsNone(missing["title"])
+        self.assertEqual((missing["status"], missing["text"]), ("gap", "There is no matching family record."))
 
     def test_future_preference_cannot_explain_current_appointment_gap(self):
         self.change("ssa-planning", "valid_from", "2026-12-01")
