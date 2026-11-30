@@ -132,3 +132,7 @@ The app uses the Relate Python binding 1.4.0, the Python standard library, HTML,
 AI coding assistants did a significant share of the work. Codex and Claude Code both assisted with the engineering review, implementation, tests and walkthrough. Development also used Matt Pocock's engineering skills, EGM, UB Mode, Impeccable, Headroom and TokenEconomizer.
 
 Browser checks use Playwright. The video is screen captures of the running app with macOS synthesized narration, put together with FFmpeg. [demo/record_walkthrough.py](demo/record_walkthrough.py) re-records it; it is optional and needs macOS, FFmpeg and Playwright. Where each rule comes from, and its scope, is recorded in the [engineering review](reviews/consolidated_review_report.md).
+
+## Publishing
+
+[scripts/publish.sh](scripts/publish.sh) walks the team through publishing the entry. It checks what would become public, fast-forwards main, creates the public repository with the `relate` topic, links the uploaded video, and gives the Devpost details. It asks before every step that publishes anything.
