@@ -33,30 +33,30 @@ class RuleTests(unittest.TestCase):
             with self.subTest(task=identifier):
                 task = self.task(identifier)
                 self.assertEqual(task["status"], "gap")
-                self.assertEqual(task["fix"]["code"], "agency-appoints")
-                self.assertIn(agency, task["fix"]["text"])
-                self.assertIn("cannot replace", task["fix"]["text"])
+                self.assertEqual(task["who_can_grant"]["code"], "agency-appoints")
+                self.assertIn(agency, task["who_can_grant"]["text"])
+                self.assertIn("cannot replace", task["who_can_grant"]["text"])
 
     def test_signed_authorization_gap_says_frank_can_still_sign(self):
         self.store.availability("elena", False)
         task = self.task("medicare-claims")
         self.assertEqual(task["status"], "gap")
-        self.assertEqual(task["fix"]["code"], "sign-now")
-        self.assertIn("Frank", task["fix"]["text"])
-        self.assertIn("can still sign", task["fix"]["text"])
+        self.assertEqual(task["who_can_grant"]["code"], "sign-now")
+        self.assertIn("Frank", task["who_can_grant"]["text"])
+        self.assertIn("can still sign", task["who_can_grant"]["text"])
 
     def test_advance_documents_depend_on_when_frank_can_sign(self):
         self.store.edit("ssa-planning", "elena", "revoked", None)
         planning = self.task("ssa-planning")
         self.assertEqual(planning["status"], "gap")
-        self.assertEqual(planning["fix"]["code"], "sign-in-advance")
-        self.assertIn("can still sign", planning["fix"]["text"])
+        self.assertEqual(planning["who_can_grant"]["code"], "sign-in-advance")
+        self.assertIn("can still sign", planning["who_can_grant"]["text"])
         self.change("irs-incapacity", "status", "revoked")
         scenario = self.task("irs-incapacity")
         self.assertEqual(scenario["status"], "gap")
-        self.assertEqual(scenario["fix"]["code"], "signed-before")
-        self.assertIn("signed earlier", scenario["fix"]["text"])
-        self.assertNotIn("only", scenario["fix"]["text"])
+        self.assertEqual(scenario["who_can_grant"]["code"], "signed-before")
+        self.assertIn("signed earlier", scenario["who_can_grant"]["text"])
+        self.assertNotIn("only", scenario["who_can_grant"]["text"])
 
     def test_recorded_capacity_decides_which_rows_are_current(self):
         self.store._db.execute("MATCH (p:Person {subject: true}) SET p.capacity = 'incapacity'")
@@ -64,9 +64,9 @@ class RuleTests(unittest.TestCase):
         self.assertEqual(tasks["irs-capable"]["kind"], "scenario")
         self.assertEqual(tasks["irs-incapacity"]["kind"], "current")
         self.assertEqual(tasks["ssa-planning"]["kind"], "planning")
-        self.assertEqual(tasks["medicare-claims"]["fix"]["code"], "cannot-sign")
-        self.assertIn("Your records show Frank can no longer sign", tasks["medicare-claims"]["fix"]["text"])
-        self.assertIn("In this scenario Frank can still sign", tasks["irs-capable"]["fix"]["text"])
+        self.assertEqual(tasks["medicare-claims"]["who_can_grant"]["code"], "cannot-sign")
+        self.assertIn("Your records show Frank can no longer sign", tasks["medicare-claims"]["who_can_grant"]["text"])
+        self.assertIn("In this scenario Frank can still sign", tasks["irs-capable"]["who_can_grant"]["text"])
 
     def test_ssa_preference_is_planning(self):
         self.assertEqual(self.task("ssa-planning")["kind"], "planning")
@@ -340,11 +340,11 @@ class RuleTests(unittest.TestCase):
         self.store.availability("maya", False)  # a gap with a near-miss, so every optional part is present
         state = self.store.state()
         self.assertLessEqual({"day", "people", "records", "tasks"}, set(state))
-        task_fields = {"id", "title", "agency", "kind", "status", "reason", "authority", "fix",
+        task_fields = {"id", "title", "agency", "kind", "status", "reason", "authority", "who_can_grant",
                        "next_step", "evidence", "sources", "near_miss"}
         for task in state["tasks"]:
             self.assertLessEqual(task_fields, set(task))
-            self.assertTrue(task["fix"]["text"] and task["fix"]["short"])
+            self.assertTrue(task["who_can_grant"]["text"] and task["who_can_grant"]["tag"])
             for item in task["evidence"]:
                 self.assertLessEqual({"record", "title", "person", "status", "text", "matter", "details",
                                       "start", "end", "duration"}, set(item))
@@ -389,16 +389,16 @@ class RuleTests(unittest.TestCase):
     def test_each_task_has_a_short_who_can_grant_tag(self):
         self.store.availability("maya", False)
         self.store.availability("elena", False)
-        self.assertEqual(self.task("ssa-payments")["fix"]["short"], "Only Social Security can appoint")
-        self.assertEqual(self.task("medicare-claims")["fix"]["short"], "Frank can sign now")
-        self.assertEqual(self.task("irs-incapacity")["fix"]["short"], "Needs a document signed earlier")
+        self.assertEqual(self.task("ssa-payments")["who_can_grant"]["tag"], "Only Social Security can appoint")
+        self.assertEqual(self.task("medicare-claims")["who_can_grant"]["tag"], "Frank can sign now")
+        self.assertEqual(self.task("irs-incapacity")["who_can_grant"]["tag"], "Needs a document signed earlier")
 
     def test_a_scenario_tag_never_states_capacity_as_recorded(self):
         self.store._db.execute("MATCH (p:Person {subject: true}) SET p.capacity = 'incapacity'")
-        self.assertEqual(self.task("medicare-claims")["fix"]["short"], "Frank can no longer sign")
+        self.assertEqual(self.task("medicare-claims")["who_can_grant"]["tag"], "Frank can no longer sign")
         scenario = self.task("irs-capable")
         self.assertEqual(scenario["kind"], "scenario")
-        self.assertEqual(scenario["fix"]["short"], "In this scenario, Frank can sign now")
+        self.assertEqual(scenario["who_can_grant"]["tag"], "In this scenario, Frank can sign now")
 
     def test_near_miss_names_the_record_it_points_to(self):
         self.store.availability("maya", False)

@@ -9,7 +9,7 @@ Today the graph stores the facts, but code decides which rules apply to which ta
 ## Problem
 
 1. **Rules are keyed to identifiers in three languages.** The coverage query tests task identifiers for qualified representatives (`graph/queries.cypher` line 23), the document bundle (line 26), preference rank (line 27) and one form on file (line 41). The store hard-codes the VA conflict sentence (`app/store.py` line 68), the SSA near-miss wording (line 110) and the no-end-date rule for designations (line 152). The page hard-codes the SSA link text (`app/static/app.js` line 95), the IRS scenario note (line 124) and the no-end-date rule again, keyed on a record identifier this time (line 229). The copies have already drifted: the store checks the designation's authority, while the page checks a record identifier, so the page offers an end date that the store then refuses. And a judge reading the graph cannot see any of these rules, because they live in code.
-2. **Seeded facts nobody reads.** `Authority.origin`, `Person.scenario`, `Task.scenario` and `Source.extra_url` are in the seed but no query reads them. So the product cannot say who can fix a gap, Frank's recorded capacity has no effect, and second official sources never reach the user.
+2. **Seeded facts nobody reads.** `Authority.origin`, `Person.scenario`, `Task.scenario` and `Source.extra_url` are in the seed but no query reads them. So the product cannot say who can grant a missing permission, Frank's recorded capacity has no effect, and second official sources never reach the user.
 3. **Near-miss depends on row order.** The near-miss query has no `ORDER BY`, and the store keeps the last eligible row. With two eligible holders, which name appears depends on storage order.
 4. **The choice between open-ended and unknown duration is enforced only in the browser.** A request with `end: null` silently turns a dated record into an open-ended one.
 
@@ -74,9 +74,9 @@ The finding precedence and the three statuses stay as they are. Four checks keye
 
 A spike on November 30 confirmed that Relate 1.4.0 supports what this needs: list properties with `IN`, label tests in `CASE`, pattern comprehension and `COLLECT` subqueries. `IN` on a missing list returns null, so every authority must carry `checks`.
 
-## Who can fix it
+## Who can grant it
 
-The coverage query works out a *fix code* for every row from the `GRANTED_BY` path and the capacity the row describes. That capacity is the row's `applies_when` if it has one, otherwise Frank's recorded capacity. The store turns each code into one sentence. The page and the command-line inspect output show that same sentence. Example wording:
+The coverage query works out a *who-can-grant code* for every row from the `GRANTED_BY` path and the capacity the row describes. That capacity is the row's `applies_when` if it has one, otherwise Frank's recorded capacity. The store turns each code into one sentence. The page and the command-line inspect output show that same sentence. Example wording:
 
 | Fix code | When | Example sentence |
 |---|---|---|
@@ -96,7 +96,7 @@ The near-miss query gains `ORDER BY` on the task and the holder's name. The stor
 
 ## What the page receives
 
-- **Task:** gains `fix` (code and sentence) and `sources` (title, link, checked date, primary). The single `source`, `url` and `checked` fields go. `kind` keeps its values but is now worked out from graph facts. `near_miss` becomes an object holding the sentence and the source title and link.
+- **Task:** gains `who_can_grant` (code, sentence and short tag) and `sources` (title, link, checked date, primary). The single `source`, `url` and `checked` fields go. `kind` keeps its values but is now worked out from graph facts. `near_miss` becomes an object holding the sentence and the source title and link.
 - **Record:** gains `agency` (the editor groups records by it) and `time_limited`. It keeps `start`, `end` and `duration`.
 - **Person:** gains `capacity`. The page builds the scenario note from it ("Your records show Frank can sign…") for any agency group that holds a scenario row, replacing the note hard-coded for the IRS.
 
@@ -135,22 +135,22 @@ Each authority cites every page the consolidated review approved:
 
 - **The shipped store drifts from the seed.** Ticket 01's agreement test fails on any difference, and every step rebuilds the shipped store from the seed.
 - **A payload change breaks the page.** Each step changes the store, the page and their tests in the same commit, and the walkthrough test checks all ten rows.
-- **A who-can-fix sentence reads as legal advice.** The sentences are conditional ("while your records show"), name the agency, and sit beside the official source.
+- **A who-can-grant sentence reads as legal advice.** The sentences are conditional ("while your records show"), name the agency, and sit beside the official source.
 
 ## Detailed Implementation Plan
 
 Each step writes failing tests first, then makes the smallest change that passes them. Each step finishes with the full suite green, the shipped store rebuilt from the seed, and a commit.
 
-### Step 1: Who can fix each gap (ticket 03)
+### Step 1: Who can grant each missing permission (ticket 03)
 
 1. Tests:
-   - With Maya unavailable, SSA payments carries the `agency-appoints` fix and its next step.
+   - With Maya unavailable, SSA payments carries the `agency-appoints` code and its next step.
    - With Elena unavailable, the Medicare claims call carries `sign-now`.
    - With the incapacity packet revoked, the IRS incapacity row carries `signed-before`.
    - Setting Frank's capacity to `incapacity` swaps which IRS row is current.
-   - The command-line inspect output carries the same fix sentence.
+   - The command-line inspect output carries the same who-can-grant sentence.
 2. Seed: add `GRANTED_BY`, `Person.capacity`, `Task.planning` and `Task.applies_when`. Remove `origin`, `Task.kind`, `Task.scenario` and `Person.scenario`.
-3. Coverage query: work out `kind` and the fix code. Store: add the fix sentences. Page: show the fix sentence and next step on every gap and check.
+3. Coverage query: work out `kind` and the who-can-grant code. Store: add the who-can-grant sentences. Page: show the who-can-grant sentence and next step on every gap and check.
 4. Rebuild the shipped store and run the agreement and walkthrough tests.
 
 ### Step 2: The remaining rules (ticket 04)

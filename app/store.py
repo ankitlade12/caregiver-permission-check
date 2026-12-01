@@ -89,29 +89,25 @@ DESCRIPTIONS = {
 }
 
 
-FIXES = {
-    "agency-appoints": "{agency} appoints this. A family document cannot replace the appointment.",
-    "sign-now": "{subject} grants this by signing. {basis} {subject} can still sign.",
-    "sign-in-advance": "{subject} signs this ahead of time. {basis} {subject} can still sign,"
-                       " so it can be signed now.",
-    "signed-before": "{basis} {subject} can no longer sign,"
-                     " so this route needs a document {subject} signed earlier.",
-    "cannot-sign": "{basis} {subject} can no longer sign. Ask {agency} what it accepts instead.",
+WHO_CAN_GRANT = {  # the sentence for the Why? path, and the short tag for the row
+    "agency-appoints": {"text": "{agency} appoints this. A family document cannot replace the appointment.",
+                        "tag": "Only {agency} can appoint"},
+    "sign-now": {"text": "{subject} grants this by signing. {basis} {subject} can still sign.",
+                 "tag": "{hedge}{subject} can sign now"},
+    "sign-in-advance": {"text": "{subject} signs this ahead of time. {basis} {subject} can still sign,"
+                                " so it can be signed now.",
+                        "tag": "{hedge}{subject} can sign this now"},
+    "signed-before": {"text": "{basis} {subject} can no longer sign,"
+                              " so this route needs a document {subject} signed earlier.",
+                      "tag": "Needs a document signed earlier"},
+    "cannot-sign": {"text": "{basis} {subject} can no longer sign. Ask {agency} what it accepts instead.",
+                    "tag": "{hedge}{subject} can no longer sign"},
 }
 
 
 def long_date(iso):
     day = date.fromisoformat(iso)
     return f"{day:%B} {day.day}, {day.year}"
-
-
-TAGS = {
-    "agency-appoints": "Only {agency} can appoint",
-    "sign-now": "{hedge}{subject} can sign now",
-    "sign-in-advance": "{hedge}{subject} can sign this now",
-    "signed-before": "Needs a document signed earlier",
-    "cannot-sign": "{hedge}{subject} can no longer sign",
-}
 
 
 def describe(row):
@@ -149,12 +145,13 @@ def present(row):
         reason = " ".join(dict.fromkeys(reasons))
     task["reason"] = reason
     task["evidence"] = [evidence_item(row) for row in rows]
-    code, subject = task.pop("fix"), task.pop("subject")
+    code, subject = task.pop("who_can_grant"), task.pop("subject")
     scenario = task["kind"] == "scenario"
     words = {"agency": task["agency"], "subject": subject,
              "basis": "In this scenario" if scenario else "Your records show",
              "hedge": "In this scenario, " if scenario else ""}
-    task["fix"] = {"code": code, "text": FIXES[code].format(**words), "short": TAGS[code].format(**words)}
+    task["who_can_grant"] = {"code": code, **{part: template.format(**words)
+                                              for part, template in WHO_CAN_GRANT[code].items()}}
     task["near_miss"] = None
     return task, {(row["record"], row["person_id"]) for row in rows if row["finding"] == "valid"}
 

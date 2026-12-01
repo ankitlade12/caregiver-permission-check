@@ -136,7 +136,7 @@ function explain(task) {
   path.setAttribute("aria-label", "How this answer was reached");
   path.append(
     step("Task", element("p", task.title + " · " + task.agency)),
-    step("Requires", element("p", task.authority, "record-title"), element("p", task.fix.text)),
+    step("Requires", element("p", task.authority, "record-title"), element("p", task.who_can_grant.text)),
     step(task.evidence.length > 1 ? "Records in your binder" : "Record in your binder",
       ...task.evidence.map((item) => recordStep(item, task))),
   );
@@ -173,7 +173,7 @@ function renderTask(task, open, changedLabel) {
   const outline = task.kind === "current" ? "" : " outline";
   const verdictColumn = element("div", undefined, "verdict-column");
   verdictColumn.append(element("span", badgeText(task), "status " + task.status + outline));
-  if (task.status !== "covered") verdictColumn.append(element("span", task.fix.short, "grant-tag"));
+  if (task.status !== "covered") verdictColumn.append(element("span", task.who_can_grant.tag, "grant-tag"));
   if (changedLabel) verdictColumn.append(element("span", "was " + changedLabel, "changed-note"));
   top.append(heading, verdictColumn);
   const reason = task.status === "check" ? "In your records: " + task.reason : task.reason;
@@ -244,7 +244,7 @@ function renderTasks() {
       row.scrollIntoView({block: "start"});
       row.focus({preventScroll: true});
     });
-    coverage.append(index ? "; " : "", link, " (" + task.fix.short + ")");
+    coverage.append(index ? "; " : "", link, " (" + task.who_can_grant.tag + ")");
   });
   if (uncovered.length) coverage.append(".");
   if (state.tasks.some((task) => task.kind !== "current")) {

@@ -58,6 +58,6 @@ RETURN t.id AS id,t.name AS title,ag.name AS agency,CASE WHEN t.planning THEN 'p
             WHEN coalesce(t.applies_when, subject.capacity) = 'capable'
               THEN CASE WHEN given.in_advance THEN 'sign-in-advance' ELSE 'sign-now' END
             WHEN given.in_advance THEN 'signed-before'
-            ELSE 'cannot-sign' END AS fix,
+            ELSE 'cannot-sign' END AS who_can_grant,
        subject.name AS subject
 ORDER BY t.position;
