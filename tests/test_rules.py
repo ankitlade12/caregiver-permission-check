@@ -346,7 +346,7 @@ class RuleTests(unittest.TestCase):
     def test_page_reads_only_fields_the_store_provides(self):
         self.store.availability("maya", False)  # a gap with a near-miss, so every optional part is present
         state = self.store.state()
-        self.assertLessEqual({"day", "people", "records", "tasks"}, set(state))
+        self.assertLessEqual({"day", "people", "records", "tasks", "scenario_note"}, set(state))
         task_fields = {"id", "title", "agency", "kind", "status", "reason", "authority", "who_can_grant",
                        "next_step", "findings", "sources", "near_miss"}
         for task in state["tasks"]:
@@ -399,6 +399,15 @@ class RuleTests(unittest.TestCase):
         self.assertEqual(self.task("ssa-payments")["who_can_grant"]["tag"], "Only Social Security can appoint")
         self.assertEqual(self.task("medicare-claims")["who_can_grant"]["tag"], "Frank can sign now")
         self.assertEqual(self.task("irs-incapacity")["who_can_grant"]["tag"], "Needs a document signed earlier")
+
+    def test_scenario_note_states_the_recorded_capacity(self):
+        self.assertEqual(self.store.state()["scenario_note"],
+                         "Your records show Frank can sign. The scenario below shows what would apply"
+                         " if Frank could no longer sign.")
+        self.store._db.execute("MATCH (p:Person {subject: true}) SET p.capacity = 'incapacity'")
+        self.assertEqual(self.store.state()["scenario_note"],
+                         "Your records show Frank can no longer sign. The scenario below shows what would"
+                         " apply if Frank still could.")
 
     def test_a_scenario_tag_never_states_capacity_as_recorded(self):
         self.store._db.execute("MATCH (p:Person {subject: true}) SET p.capacity = 'incapacity'")

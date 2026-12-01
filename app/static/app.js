@@ -207,13 +207,6 @@ function renderTask(task, open, changedLabel) {
   return article;
 }
 
-function scenarioNote() {
-  const subject = state.people.find((person) => person.subject);
-  return subject.capacity === "capable"
-    ? "Your records show " + subject.name + " can sign. The scenario row shows what would apply if " + subject.name + " could no longer sign."
-    : "Your records show " + subject.name + " can no longer sign. The scenario row shows what would apply if " + subject.name + " still could.";
-}
-
 function renderTasks() {
   const groups = new Map();
   const scenarioAgencies = new Set(state.tasks.filter((task) => task.kind === "scenario").map((task) => task.agency));
@@ -221,7 +214,7 @@ function renderTasks() {
     if (!groups.has(task.agency)) {
       const group = element("section", undefined, "agency");
       group.append(element("h3", task.agency));
-      if (scenarioAgencies.has(task.agency)) group.append(element("p", scenarioNote(), "scenario-note"));
+      if (scenarioAgencies.has(task.agency)) group.append(element("p", state.scenario_note, "scenario-note"));
       groups.set(task.agency, group);
     }
     const openPanel = byId("why-" + task.id);

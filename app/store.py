@@ -105,6 +105,16 @@ WHO_CAN_GRANT = {  # the sentence for the Why? path, and the short tag for the r
 }
 
 
+def scenario_note(subject):
+    """The subject's recorded capacity, stated once, so a scenario reads as the other case."""
+    name = subject["name"]
+    if subject["capacity"] == "capable":
+        return (f"Your records show {name} can sign. The scenario below shows what would apply"
+                f" if {name} could no longer sign.")
+    return (f"Your records show {name} can no longer sign. The scenario below shows what would"
+            f" apply if {name} still could.")
+
+
 def long_date(iso):
     day = date.fromisoformat(iso)
     return f"{day:%B} {day.day}, {day.year}"
@@ -230,7 +240,9 @@ class Store:
             r.valid_to AS end,r.valid_from AS start,r.duration AS duration,
             a.time_limited AS time_limited, ag.name AS agency ORDER BY t.position,r.id,p.id
         """).data()
-        return {"day": tasks[0]["day"], "people": people, "records": records, "tasks": tasks}
+        subject = next(person for person in people if person["subject"])
+        return {"day": tasks[0]["day"], "people": people, "records": records, "tasks": tasks,
+                "scenario_note": scenario_note(subject)}
 
     def availability(self, identifier, available):
         if type(available) is not bool or not isinstance(identifier, str):

@@ -98,7 +98,8 @@ The near-miss query gains `ORDER BY` on the task and the holder's name. The stor
 
 - **Task:** gains `who_can_grant` (code, sentence and short tag) and `sources` (title, link, checked date, primary). The single `source`, `url` and `checked` fields go. `kind` keeps its values but is now worked out from graph facts. `near_miss` becomes an object holding the sentence and the source title and link.
 - **Record:** gains `agency` (the editor groups records by it) and `time_limited`. It keeps `start`, `end` and `duration`.
-- **Person:** gains `capacity`. The page builds the scenario note from it ("Your records show Frank can sign…") for any agency group that holds a scenario row, replacing the note hard-coded for the IRS.
+- **Person:** gains `capacity`.
+- **State:** gains `scenario_note`, which the store writes from the subject's capacity ("Your records show Frank can sign…"). The page shows it above any agency group that holds a scenario, replacing the note hard-coded for the IRS, so the page never decides what a capacity means.
 
 A contract test at the store seam lists every field the page reads, so a payload change that breaks the page fails the suite. The page itself is checked by screenshots, as agreed for this project.
 
