@@ -46,17 +46,17 @@ Each task row shows one of three **statuses**. The coverage line counts only cur
 | Status | When | Example |
 |---|---|---|
 | **Covered in your records** | An available person holds a current record that passes every check for the task. | Elena's Medicare authorization covers the 1-800-MEDICARE call. |
-| **Check with the agency** | No record covers the task, but one comes close: it has ended, or its dates, scope or qualification are unclear, or two forms conflict. Only the agency knows what it holds on file. | Elena's authorization ended November 23, so the row reads "Check with Medicare". |
+| **Check with the agency** | No record covers the task, but one comes close: it has ended, or its dates, scope or qualification are unclear, or two forms conflict. Only the agency knows what it holds on file. | Elena's authorization ended November 23, so the Medicare call reads "Check with Medicare". |
 | **No one in your records** | No available person holds a record that could cover the task. | Maya is the SSA payee, and Maya is away. |
 
 The page says "in your records" because it knows only what the family recorded, not what the agency has on file.
 
-Two rows are not counted as current tasks:
+Two tasks are not counted as current:
 
 - **Planning record:** a preference for the future, such as Frank's SSA advance designation. It is not a permission to act now.
 - **Scenario:** a task that applies only if Frank's recorded capacity changes, such as IRS representation after he can no longer sign.
 
-Every row that is not covered also shows:
+Every task that is not covered also shows:
 
 - **Who can grant it:** whether Frank can still sign a new form, or only the agency can appoint someone. A family document cannot replace an SSA payee or a VA fiduciary appointment.
 - **Next step:** what to ask the agency.
@@ -67,7 +67,7 @@ Every row that is not covered also shows:
 ## Try the family handoff
 
 1. Start with both daughters available. All eight current tasks are covered.
-2. Under **Who's available?**, switch Maya off. SSA payments and VA payments change to "No one in your records", and the page marks both rows as changed. The Medicare call stays covered through Elena.
+2. Under **Who's available?**, switch Maya off. SSA payments and VA payments change to "No one in your records", and the page marks both tasks as changed. The Medicare call stays covered through Elena.
 3. Open **Why?** on SSA payments. Maya's payee notice is the record where the chain breaks. Elena's advance designation appears as a near-miss: SSA must still appoint a payee.
 4. Open **Why?** on the Medicare call and choose **Edit this record**. Set the end date to November 23, 2026, which is before the evaluation day, and save. The call changes to "Check with Medicare". SSA payments stays a gap.
 5. Stop the server with Ctrl-C. Inspect the same edited store with either command below. Start the server again to carry on, or use **Reset demo** to start over.

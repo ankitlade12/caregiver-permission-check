@@ -246,7 +246,7 @@ function renderTasks() {
   });
   if (uncovered.length) coverage.append(".");
   if (state.tasks.some((task) => task.kind !== "current")) {
-    coverage.append(" Planning and scenario rows are not counted.");
+    coverage.append(" Planning and scenario tasks are not counted.");
   }
   byId("as-of").textContent = "As of " + dateLabel(state.day);
 }
