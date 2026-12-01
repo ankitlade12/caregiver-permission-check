@@ -81,7 +81,7 @@ The single date on which every **Record**'s start and end dates are judged, incl
 ### Answers
 
 **Finding**:
-The verdict on one **Record** for one **Task**. Either the **Record** counts, or the first reason it does not, such as revoked, an unavailable **Holder**, a later start, an ended date, the wrong **Matter** or **Period**, or an unconfirmed qualification.
+The verdict on one **Record** for one **Task**: either the **Record** counts, or the first reason it does not. The reasons, in the order they are tested: no **Record** grants the **Authority**; it names the **Subject**; it was revoked; its **Holder** is unavailable; it starts after the **Evaluation day**; it covers another **Matter**; it covers another **Period**; its **Holder**'s recorded qualification does not cover the **Task**; it has ended; its dates are unclear; whether it covers the **Task**'s **Matter** or **Period** is unclear; its **Holder**'s qualification is unconfirmed; its supporting documents are incomplete; or it ranks its **Holder** in a different place than the **Task** asks about.
 
 **Status**:
 The answer for one **Task** on the **Evaluation day**: **Covered**, **Check with the agency** or **Gap**.
