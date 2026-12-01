@@ -337,12 +337,22 @@ class RuleTests(unittest.TestCase):
             self.assertFalse(target.exists())
 
     def test_page_reads_only_fields_the_store_provides(self):
+        self.store.availability("maya", False)  # a gap with a near-miss, so every optional part is present
         state = self.store.state()
+        self.assertLessEqual({"day", "people", "records", "tasks"}, set(state))
         task_fields = {"id", "title", "agency", "kind", "status", "reason", "authority", "fix",
                        "next_step", "evidence", "sources", "near_miss"}
         for task in state["tasks"]:
             self.assertLessEqual(task_fields, set(task))
-            self.assertTrue(task["fix"]["text"] and task["sources"][0]["url"])
+            self.assertTrue(task["fix"]["text"] and task["fix"]["short"])
+            for item in task["evidence"]:
+                self.assertLessEqual({"record", "title", "person", "status", "text", "matter", "details",
+                                      "start", "end", "duration"}, set(item))
+            for source in task["sources"]:
+                self.assertTrue(source["title"] and source["url"] and source["checked"])
+        miss = next(task["near_miss"] for task in state["tasks"] if task["id"] == "ssa-payments")
+        self.assertTrue(miss["text"] and miss["source"]["title"] and miss["source"]["url"])
+        self.assertTrue(all(record["title"] and record["person"] for record in miss["records"]))
         for record in state["records"]:
             self.assertLessEqual({"id", "title", "person", "status", "start", "end", "duration",
                                   "time_limited", "agency"}, set(record))
