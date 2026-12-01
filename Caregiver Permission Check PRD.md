@@ -191,17 +191,17 @@ The judges' gallery has no entry in this space. The closest is VisitFallback, wh
 
 ## Hackathon rules and judging
 
-The concept complies with the [official rules](https://relate.devpost.com/rules). Status on November 30, 2026: the repository covers the checked items. The rest need the team.
+The concept complies with the [official rules](https://relate.devpost.com/rules). Status on December 1, 2026: the checked items are done. The rest need the team.
 
 - [x] Project started on or after November 11, 2026. Ours starts November 30. Disclose any reused code or libraries.
-- [ ] Public GitHub repository with the topic `relate`, kept public and tagged through the winner announcement on December 17. The repository is on GitHub, private for now and tagged; the publish wizard makes it public.
+- [x] Public GitHub repository with the topic `relate`, kept public and tagged through the winner announcement on December 17. Public since December 1, 2026, at https://github.com/ankitlade12/caregiver-permission-check.
 - [x] README covering the use case, how and why we use Relate, the storage mode, setup steps and where the data lives.
 - [x] A persistent Relate store in the repository that judges can inspect.
 - [x] Working code with Relate actually running.
 - [ ] Demo video of at most two minutes, viewable without a login. A 66-second video of the final UI is in demo/walkthrough.mp4. It still needs uploading.
 - [x] A statement of the Relate capabilities, third party tools and AI tools used, including any significant AI assistance.
 - [x] Fictional data only. The rules say not to use sensitive, regulated or production data.
-- [ ] Team of one to four, each person on one team only. Check every member against the exclusions for Neo4j staff, government agency staff and their households.
+- [x] Team of one to four, each person on one team only. Check every member against the exclusions for Neo4j staff, government agency staff and their households. The team confirmed on December 1, 2026 that every member is eligible.
 - [ ] Submit on Devpost before December 11 at 6:00 p.m. Pacific, which is 8:00 p.m. in Chicago.
 
 | Criterion | Points | How this project earns them |
