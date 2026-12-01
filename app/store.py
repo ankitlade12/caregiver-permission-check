@@ -158,22 +158,23 @@ def present(row):
 
 def near_misses(statuses, qualified, matches):
     """For each gap, every eligible holder of a commonly confused record, in query order."""
-    holders = {}
+    by_task = {}
     for match in matches:
         eligible = (match["record"], match["person"]) in qualified[match["related"]]
         if statuses[match["task"]] == "gap" and eligible:
-            names, records, _ = holders.setdefault(match["task"], ([], [], match))
-            if match["name"] not in names:
-                names.append(match["name"])
-            records.append({"title": match["record_title"], "person": match["name"]})
-    return {task: near_miss(names, records, match) for task, (names, records, match) in holders.items()}
+            by_task.setdefault(match["task"], []).append(match)
+    return {task: near_miss(found) for task, found in by_task.items()}
 
 
-def near_miss(names, records, match):
+def near_miss(matches):
+    """One task's near-miss: a sentence naming every holder, then their records and the source."""
+    names = list(dict.fromkeys(match["name"] for match in matches))
+    first = matches[0]
     people = names[0] if len(names) == 1 else ", ".join(names[:-1]) + " and " + names[-1]
-    role = "is " + match["holder_one"] if len(names) == 1 else "are " + match["holder_many"]
-    return {"text": f"{people} {role} in your records. {match['explanation']}",
-            "records": records, "source": {"title": match["source"], "url": match["url"]}}
+    role = "is " + first["holder_one"] if len(names) == 1 else "are " + first["holder_many"]
+    return {"text": f"{people} {role} in your records. {first['explanation']}",
+            "records": [{"title": match["record_title"], "person": match["name"]} for match in matches],
+            "source": {"title": first["source"], "url": first["url"]}}
 
 
 def duration_after_edit(record, end, open_ended):

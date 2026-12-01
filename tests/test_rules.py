@@ -199,12 +199,12 @@ class RuleTests(unittest.TestCase):
         with self.assertRaises(ValueError):
             self.store.availability("unknown", True)
 
-    def additional_record(self, identifier):
+    def additional_record(self, identifier, holder="maya"):
         self.store._db.execute("""
-            MATCH (r:Record {id:$id})-[:GRANTS]->(a), (p:Person {id:'maya'})
+            MATCH (r:Record {id:$id})-[:GRANTS]->(a), (p:Person {id:$holder})
             CREATE (extra:Record)-[:GRANTS]->(a), (extra)-[:NAMES]->(p)
             SET extra = properties(r), extra.id = 'second'
-        """, {"id": identifier})
+        """, {"id": identifier, "holder": holder})
 
     def test_independent_expired_record_cannot_cancel_coverage(self):
         self.additional_record("medicare-claims")
@@ -248,6 +248,13 @@ class RuleTests(unittest.TestCase):
             "Elena and Maya are preferred future payees in your records."))
         self.assertEqual(task["near_miss"]["source"]["url"],
                          "https://secure.ssa.gov/apps10/poms.nsf/lnx/0200502085")
+
+    def test_near_miss_names_each_holder_once_and_lists_every_record(self):
+        self.change("ssa-payments", "status", "revoked")
+        self.additional_record("ssa-planning", holder="elena")
+        miss = self.task("ssa-payments")["near_miss"]
+        self.assertTrue(miss["text"].startswith("Elena is a preferred future payee in your records."))
+        self.assertEqual([record["person"] for record in miss["records"]], ["Elena", "Elena"])
 
     def test_one_form_on_file_rule_follows_the_authority(self):
         self.store._db.execute("""
