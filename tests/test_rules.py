@@ -383,6 +383,13 @@ class RuleTests(unittest.TestCase):
         self.assertEqual(self.task("medicare-claims")["fix"]["short"], "Frank can sign now")
         self.assertEqual(self.task("irs-incapacity")["fix"]["short"], "Needs a document signed earlier")
 
+    def test_a_scenario_tag_never_states_capacity_as_recorded(self):
+        self.store._db.execute("MATCH (p:Person {subject: true}) SET p.capacity = 'incapacity'")
+        self.assertEqual(self.task("medicare-claims")["fix"]["short"], "Frank can no longer sign")
+        scenario = self.task("irs-capable")
+        self.assertEqual(scenario["kind"], "scenario")
+        self.assertEqual(scenario["fix"]["short"], "In this scenario, Frank can sign now")
+
     def test_near_miss_names_the_record_it_points_to(self):
         self.store.availability("maya", False)
         near = self.task("ssa-payments")["near_miss"]

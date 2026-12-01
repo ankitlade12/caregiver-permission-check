@@ -52,7 +52,7 @@ With today's fixture (Frank capable), the result is the same ten labels as now.
 Nothing in the page changes Frank's capacity; the review rejected a capacity control. Working the kind out anyway has three reasons:
 - The consolidated review and the Spec code review both asked for the scenario to be a recorded fact that something reads.
 - It replaces a stored label rather than adding one.
-- The row labels and the who-can-grant sentences can then never contradict the recorded fact.
+- The row labels, the who-can-grant sentences and their short tags can then never contradict the recorded fact. A scenario's tag opens with "In this scenario" wherever it states whether Frank can sign.
 
 The fact changes the way availability does, by editing the family's data. The tests change it the same way.
 
@@ -86,7 +86,7 @@ The coverage query works out a *fix code* for every row from the `GRANTED_BY` pa
 | `signed-before` | Must be signed in advance, and the row describes incapacity | In this scenario Frank can no longer sign, so this route needs a document Frank signed earlier. |
 | `cannot-sign` | Granted by Frank's signature, and the row describes incapacity | In this scenario Frank can no longer sign a new form. Ask the agency what it accepts. |
 
-The row shows the fix sentence and the agency's next step on every gap and check. A covered row keeps both in its Why? panel.
+On every gap and check, the row shows a short tag saying who can grant the permission, and the agency's next step. The full sentence is in the Why? panel, which also keeps the next step for a covered row.
 
 A sentence names one route and claims exclusivity only where the cited source supports it. For agency appointments ("A family document cannot replace the appointment"), the SSA payee and VA fiduciary sources say a power of attorney does not count (PRD line 71). The IRS incapacity sentence describes one modeled route and does not say it is the only one, as the consolidated review requires. The opening of each sentence follows the row's kind: "Your records show" for current and planning rows, "In this scenario" for scenario rows.
 

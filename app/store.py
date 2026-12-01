@@ -107,10 +107,10 @@ def long_date(iso):
 
 TAGS = {
     "agency-appoints": "Only {agency} can appoint",
-    "sign-now": "{subject} can sign now",
-    "sign-in-advance": "{subject} can sign this now",
+    "sign-now": "{hedge}{subject} can sign now",
+    "sign-in-advance": "{hedge}{subject} can sign this now",
     "signed-before": "Needs a document signed earlier",
-    "cannot-sign": "{subject} can no longer sign",
+    "cannot-sign": "{hedge}{subject} can no longer sign",
 }
 
 
@@ -150,10 +150,11 @@ def present(row):
     task["reason"] = reason
     task["evidence"] = [evidence_item(row) for row in rows]
     code, subject = task.pop("fix"), task.pop("subject")
-    basis = "In this scenario" if task["kind"] == "scenario" else "Your records show"
-    text = FIXES[code].format(agency=task["agency"], subject=subject, basis=basis)
-    task["fix"] = {"code": code, "text": text,
-                   "short": TAGS[code].format(agency=task["agency"], subject=subject)}
+    scenario = task["kind"] == "scenario"
+    words = {"agency": task["agency"], "subject": subject,
+             "basis": "In this scenario" if scenario else "Your records show",
+             "hedge": "In this scenario, " if scenario else ""}
+    task["fix"] = {"code": code, "text": FIXES[code].format(**words), "short": TAGS[code].format(**words)}
     task["near_miss"] = None
     return task, {(row["record"], row["person_id"]) for row in rows if row["finding"] == "valid"}
 
