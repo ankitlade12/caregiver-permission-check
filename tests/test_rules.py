@@ -58,7 +58,7 @@ class RuleTests(unittest.TestCase):
         self.assertIn("signed earlier", scenario["who_can_grant"]["text"])
         self.assertNotIn("only", scenario["who_can_grant"]["text"])
 
-    def test_recorded_capacity_decides_which_rows_are_current(self):
+    def test_recorded_capacity_decides_which_tasks_are_current(self):
         self.store._db.execute("MATCH (p:Person {subject: true}) SET p.capacity = 'incapacity'")
         tasks = {task["id"]: task for task in self.store.state()["tasks"]}
         self.assertEqual(tasks["irs-capable"]["kind"], "scenario")
@@ -94,7 +94,7 @@ class RuleTests(unittest.TestCase):
         self.assertIn("ended on November 29, 2026", task["reason"])
         self.assertEqual(self.task("ssa-payments")["status"], "gap")
 
-    def test_va_disclosure_recipient_gains_no_representation_or_payments(self):
+    def test_va_disclosure_holder_gains_no_representation_or_payments(self):
         self.store.edit("va-information", "maya", "active", None)
         self.store.availability("elena", False)
         self.assertEqual(self.task("va-information")["status"], "covered")
@@ -104,7 +104,7 @@ class RuleTests(unittest.TestCase):
         self.store.availability("maya", False)
         self.assertEqual(self.task("va-information")["status"], "gap")
 
-    def test_medicare_authorization_follows_its_named_recipient(self):
+    def test_medicare_authorization_follows_its_named_holder(self):
         self.store.edit("medicare-claims", "maya", "active", "2027-12-31")
         self.store.availability("elena", False)
         task = self.task("medicare-claims")
@@ -167,7 +167,7 @@ class RuleTests(unittest.TestCase):
             self.store.edit("medicare-claims", "elena", "active", "2027-01-01", open_ended=True)
         self.assertEqual(before, self.record("medicare-claims"))
 
-    def test_all_rules_have_evidence_and_sources(self):
+    def test_every_task_has_findings_and_sources(self):
         state = self.store.state()
         self.assertEqual(state["day"], "2026-11-30")
         self.assertEqual(len(state["tasks"]), 10)
@@ -175,7 +175,7 @@ class RuleTests(unittest.TestCase):
             with self.subTest(task=task["id"]):
                 self.assertEqual(task["status"], "covered")
                 self.assertTrue(task["next_step"])
-                self.assertTrue(task["evidence"])
+                self.assertTrue(task["findings"])
                 self.assertTrue(task["sources"])
                 self.assertTrue(all(source["url"].startswith("https://") for source in task["sources"]))
 
@@ -189,7 +189,7 @@ class RuleTests(unittest.TestCase):
             seed(self.path)
         self.assertEqual(self.task("ssa-payments")["status"], "gap")
 
-    def test_first_preference_and_recipient_validation(self):
+    def test_first_preference_and_holder_validation(self):
         self.change("ssa-planning", "designation_order", 2)
         self.assertNotEqual(self.task("ssa-planning")["status"], "covered")
         with self.assertRaises(ValueError):
@@ -213,7 +213,7 @@ class RuleTests(unittest.TestCase):
         self.assertEqual(task["status"], "covered")
         self.assertIn("Elena", task["reason"])
         self.assertNotIn("Maya", task["reason"])
-        self.assertEqual(len(task["evidence"]), 2)
+        self.assertEqual(len(task["findings"]), 2)
 
     def test_disclosure_conflict_requires_va_confirmation(self):
         self.additional_record("va-information")
@@ -222,7 +222,7 @@ class RuleTests(unittest.TestCase):
         self.change("second", "status", "revoked")
         self.assertEqual(self.task("va-information")["status"], "covered")
 
-    def test_another_named_recipient_remains_eligible(self):
+    def test_another_named_holder_remains_eligible(self):
         self.store._db.execute("""
             MATCH (r:Record {id:'medicare-claims'}),(p:Person {id:'maya'})
             CREATE (r)-[:NAMES]->(p)
@@ -341,11 +341,11 @@ class RuleTests(unittest.TestCase):
         state = self.store.state()
         self.assertLessEqual({"day", "people", "records", "tasks"}, set(state))
         task_fields = {"id", "title", "agency", "kind", "status", "reason", "authority", "who_can_grant",
-                       "next_step", "evidence", "sources", "near_miss"}
+                       "next_step", "findings", "sources", "near_miss"}
         for task in state["tasks"]:
             self.assertLessEqual(task_fields, set(task))
             self.assertTrue(task["who_can_grant"]["text"] and task["who_can_grant"]["tag"])
-            for item in task["evidence"]:
+            for item in task["findings"]:
                 self.assertLessEqual({"record", "title", "person", "status", "text", "matter", "details",
                                       "start", "end", "duration"}, set(item))
             for source in task["sources"]:
@@ -361,13 +361,13 @@ class RuleTests(unittest.TestCase):
 
     def test_why_path_separates_each_record_from_its_finding(self):
         self.store.availability("maya", False)
-        [item] = self.task("ssa-payments")["evidence"]
+        [item] = self.task("ssa-payments")["findings"]
         self.assertEqual(item["title"], "SSA payee appointment notice")
         self.assertEqual((item["person"], item["status"]), ("Maya", "gap"))
         self.assertEqual(item["text"], "Maya is unavailable.")
         self.assertEqual(item["matter"], "Monthly retirement benefits")
         self.store._db.execute("MATCH (r:Record {id:'ssa-payments'}) DETACH DELETE r")
-        [missing] = self.task("ssa-payments")["evidence"]
+        [missing] = self.task("ssa-payments")["findings"]
         self.assertIsNone(missing["title"])
         self.assertEqual((missing["status"], missing["text"]), ("gap", "There is no matching family record."))
 
@@ -378,10 +378,10 @@ class RuleTests(unittest.TestCase):
             "va-claim", "va-payments", "irs-information", "irs-capable", "irs-incapacity"])
         self.assertEqual(records[0]["agency"], "Social Security")
 
-    def test_covered_row_names_its_record_and_end_date(self):
+    def test_covered_task_names_its_record_and_end_date(self):
         task = self.task("medicare-claims")
         self.assertEqual(task["reason"], "Elena's CMS-10106 claims release covers this through December 31, 2027.")
-        [item] = task["evidence"]
+        [item] = task["findings"]
         self.assertEqual((item["start"], item["end"], item["duration"]), ("2026-01-01", "2027-12-31", "dated"))
         self.assertEqual(self.task("ssa-payments")["reason"], "Maya's SSA payee appointment notice covers this.")
         self.assertEqual(self.task("ssa-planning")["reason"], "Elena's advance designation receipt covers this.")
@@ -421,7 +421,7 @@ class RuleTests(unittest.TestCase):
         with self.assertRaises(ValueError):
             self.store.edit("ssa-planning", "elena", "active", "2026-12-15")
 
-    def test_every_va_recipient_unavailable_is_a_gap(self):
+    def test_every_va_holder_unavailable_is_a_gap(self):
         self.additional_record("va-information")
         self.store.availability("maya", False)
         self.store.availability("elena", False)

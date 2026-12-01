@@ -167,5 +167,5 @@ Each step writes failing tests first, then makes the smallest change that passes
    - the "check" status label, which was always overridden;
    - the handler for a 409 response, which the server never sends;
    - the fallback that matched people by name;
-   - the branch for empty evidence, which cannot happen.
+   - the branch for an empty findings list, which cannot happen.
 4. Rebuild the shipped store and run the full suite.

@@ -1,4 +1,4 @@
-"""Graph-backed evidence and edits for the fictional family walkthrough."""
+"""Coverage answers and record edits for the fictional family, read from and written to the graph."""
 
 import os
 import tempfile
@@ -121,7 +121,7 @@ def describe(row):
         through=f" through {long_date(ending)}" if ending else "")
 
 
-def evidence_item(row):
+def present_finding(row):
     """One record on the Why? path: what it is, whom it names, and whether it covers the task."""
     matter = row["matter"]
     if matter and row["period"]:
@@ -135,7 +135,7 @@ def evidence_item(row):
 def present(row):
     """A coverage row as the page shows it, and the (record, person) pairs that qualify for it."""
     task = dict(row)
-    rows = sorted(task.pop("evidence"), key=lambda row: (row["record"] or "", row["person_id"] or ""))
+    rows = sorted(task.pop("findings"), key=lambda row: (row["record"] or "", row["person_id"] or ""))
     note = task.pop("conflict_note")
     if task.pop("conflict"):
         reason = note
@@ -144,7 +144,7 @@ def present(row):
         reasons = [describe(row) for row in rows if row["record_status"] == status]
         reason = " ".join(dict.fromkeys(reasons))
     task["reason"] = reason
-    task["evidence"] = [evidence_item(row) for row in rows]
+    task["findings"] = [present_finding(row) for row in rows]
     code, subject = task.pop("who_can_grant"), task.pop("subject")
     scenario = task["kind"] == "scenario"
     words = {"agency": task["agency"], "subject": subject,
@@ -261,7 +261,7 @@ class Store:
         if not rows:
             raise ValueError("Choose an existing record and a named caregiver.")
         if len(rows) != 1:
-            raise ValueError("This editor handles records with one named recipient.")
+            raise ValueError("This editor handles records that name one person.")
         params["duration"] = duration_after_edit(rows[0], end, open_ended)
         self._db.execute("""
             MATCH (r:Record {id:$id})-[old:NAMES]->(prior:Person), (p:Person {id:$person})

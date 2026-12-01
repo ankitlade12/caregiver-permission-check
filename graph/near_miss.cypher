@@ -1,4 +1,4 @@
-// Candidate pairs only. The app intersects them with qualifying coverage evidence.
+// Candidate pairs only. The app keeps those whose record qualifies for its own task.
 MATCH (t:Task)-[:REQUIRES]->(need:Authority)<-[pair:CONFUSED_WITH]-(have:Authority),
       (have)<-[:GRANTS]-(r:Record)-[:NAMES]->(p:Person),
       (preference:Task)-[:REQUIRES]->(have),

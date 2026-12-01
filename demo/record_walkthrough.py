@@ -156,16 +156,16 @@ def record(browser, url, clips, work, stop_server, store):
     def why_path():
         page.click("button[aria-label='Why? Manage monthly Social Security payments']")
         page.wait_for_timeout(600)
-        scroll_to(page, "#evidence-ssa-payments", 150)
+        scroll_to(page, "#why-ssa-payments", 150)
 
     def edit_medicare():
         scroll_to(page, "#task-medicare-claims", 60)
         page.wait_for_timeout(1300)
         page.click("button[aria-label='Why? Discuss claims with 1-800-MEDICARE']")
         page.wait_for_timeout(900)
-        scroll_to(page, "#evidence-medicare-claims", 140)
+        scroll_to(page, "#why-medicare-claims", 140)
         page.wait_for_timeout(1300)
-        page.click("#evidence-medicare-claims [data-record='medicare-claims']")
+        page.click("#why-medicare-claims [data-record='medicare-claims']")
         page.wait_for_timeout(1200)
         page.click("input[name=end]")
         page.keyboard.type("11232026", delay=120)

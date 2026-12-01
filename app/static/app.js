@@ -130,15 +130,15 @@ function recordStep(item, task) {
 }
 
 function explain(task) {
-  const panel = element("div", undefined, "evidence");
-  panel.id = "evidence-" + task.id;
+  const panel = element("div", undefined, "why-panel");
+  panel.id = "why-" + task.id;
   const path = element("ol", undefined, "path");
   path.setAttribute("aria-label", "How this answer was reached");
   path.append(
     step("Task", element("p", task.title + " · " + task.agency)),
     step("Requires", element("p", task.authority, "record-title"), element("p", task.who_can_grant.text)),
-    step(task.evidence.length > 1 ? "Records in your binder" : "Record in your binder",
-      ...task.evidence.map((item) => recordStep(item, task))),
+    step(task.findings.length > 1 ? "Records in your binder" : "Record in your binder",
+      ...task.findings.map((item) => recordStep(item, task))),
   );
   if (task.near_miss) {
     const branch = element("div", undefined, "branch");
@@ -164,7 +164,7 @@ function renderTask(task, open, changedLabel) {
   article.id = "task-" + task.id;
   article.tabIndex = -1;
   article.setAttribute("aria-labelledby", "title-" + task.id);
-  const top = element("div", undefined, "row-top");
+  const top = element("div", undefined, "task-top");
   const heading = element("div");
   const title = phrase("h4", task.title);
   title.id = "title-" + task.id;
@@ -190,7 +190,7 @@ function renderTask(task, open, changedLabel) {
     next.prepend(element("strong", "Next step:"));
     article.append(next);
   }
-  const actions = element("div", undefined, "row-actions");
+  const actions = element("div", undefined, "task-actions");
   const toggle = element("button", "Why?", "why");
   const panel = explain(task);
   panel.hidden = !open;
@@ -223,7 +223,7 @@ function renderTasks() {
       if (scenarioAgencies.has(task.agency)) group.append(element("p", scenarioNote(), "scenario-note"));
       groups.set(task.agency, group);
     }
-    const openPanel = byId("evidence-" + task.id);
+    const openPanel = byId("why-" + task.id);
     groups.get(task.agency).append(renderTask(task, Boolean(openPanel && !openPanel.hidden), changedFrom.get(task.id)));
   }
   byId("task-list").replaceChildren(...groups.values());
@@ -420,7 +420,7 @@ function openEditor(recordId, origin) {
 byId("edit").addEventListener("click", () => openEditor(null, null));
 byId("editor").addEventListener("close", () => {
   if (!returnTo || document.contains(returnTo.element)) return;
-  const replacement = document.querySelector("#evidence-" + returnTo.task + " [data-record='" + returnTo.record + "']");
+  const replacement = document.querySelector("#why-" + returnTo.task + " [data-record='" + returnTo.record + "']");
   if (replacement) replacement.focus();
 });
 form.elements.id.addEventListener("change", populateRecord);
