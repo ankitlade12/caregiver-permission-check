@@ -221,8 +221,10 @@ no_match() { ! "$@"; }
 secret_pattern='AKIA[0-9A-Z]{16}|-----BEGIN [A-Z ]*PRIVATE KEY-----|ghp_[A-Za-z0-9]{36}|github_pat_[A-Za-z0-9_]{20,}|sk-ant-[A-Za-z0-9_-]{20,}|sk-[A-Za-z0-9]{32,}|xox[abprs]-[A-Za-z0-9-]{10,}|AIza[0-9A-Za-z_-]{35}'
 check "All work is committed" test -z "$(git status --porcelain)"
 check "The test suite passes" .venv/bin/python -m unittest discover -s tests
-check "No memory-tool blocks in tracked files" \
-  no_match git grep -q -I -E 'claude-mem-context|\$CMEM' -- . ':!scripts/publish.sh'
+memory_blocks() {  # every commit counts: pushing main publishes its whole history
+  git grep "$@" -I -E 'claude-mem-context|\$CMEM' $(git rev-list --all) -- . ':!scripts/publish.sh'
+}
+check "No memory-tool blocks in any commit" no_match memory_blocks -q
 check "No working copies, virtual environments or tool caches are tracked" \
   no_match sh -c "git ls-files | grep -q -E '^(\.demo|\.venv|\.impeccable)/'"
 check "No .env files are tracked" no_match sh -c "git ls-files | grep -q -E '(^|/)\.env($|\.)'"
@@ -234,6 +236,11 @@ printf '\n'
 note "Commits are signed with: $(git log --format='%ae' | sort -u | tr '\n' ' ')"
 note "GitHub will show that address publicly. Its 'Keep my email addresses private' setting covers future commits."
 note "The local tickets in .scratch/ and the review reports in reviews/ will be public too."
+if memory_blocks -q; then
+  note "Memory-tool blocks (commit:file), first ten:"
+  memory_blocks -l | head -10 | sed 's/^/    /'
+  note "Rewrite those commits without the block (for example with git filter-repo), then run this wizard again."
+fi
 if (( problems )); then
   printf '\n'; warn "$problems check(s) failed. Fix them, then run this wizard again."
   exit 1
@@ -306,7 +313,7 @@ pause
 stage "Upload the walkthrough video"
 say "Judges must be able to watch the video without signing in."
 open_url "https://www.youtube.com/upload"
-step "Upload demo/walkthrough.mp4 (66 seconds)."
+step "Upload demo/walkthrough.mp4."
 step "Title it: Caregiver Permission Check, Relate hackathon walkthrough."
 step "For the audience question, choose that it is not made for kids."
 step "Set visibility to Unlisted or Public, not Private, then publish it."
@@ -321,13 +328,13 @@ if grep -qF "$VIDEO_URL" README.md; then
   note "The README already links $VIDEO_URL"
 elif confirm "Point the README's walkthrough link at the uploaded video, commit, and push?"; then
   .venv/bin/python - "$VIDEO_URL" <<'PYTHON'
-import pathlib, sys
+import pathlib, re, sys
 readme = pathlib.Path("README.md")
 text = readme.read_text()
-old = "[Watch the 66-second narrated walkthrough](demo/walkthrough.mp4)."
-if old not in text:
-    sys.exit("The README's walkthrough line has changed; edit it by hand.")
-readme.write_text(text.replace(old, f"[Watch the 66-second narrated walkthrough]({sys.argv[1]}), also in [demo/walkthrough.mp4](demo/walkthrough.mp4)."))
+link = re.compile(r"\[(Watch the [^\]]*walkthrough)\]\(demo/walkthrough\.mp4\)\.")
+if len(link.findall(text)) != 1:
+    sys.exit("The README's walkthrough link has changed; edit it by hand.")
+readme.write_text(link.sub(lambda found: f"[{found[1]}]({sys.argv[1]}), also in [demo/walkthrough.mp4](demo/walkthrough.mp4).", text))
 PYTHON
   git add README.md
   git commit -m "Link the uploaded walkthrough video" -m "Judges can now watch the walkthrough without cloning the repository."

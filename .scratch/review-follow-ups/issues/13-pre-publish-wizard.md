@@ -4,11 +4,14 @@
 
 **Blocked by:** 12
 
-**Status:** closed
+**Status:** ready-for-human
 
-- [x] The wizard runs end to end and stops at each human step with a clear instruction.
-- [x] Before pushing, it checks for memory-tool blocks, scratch files and anything that looks like a secret.
+- [x] The wizard stops at each human step with a clear instruction.
+- [ ] The team has run the wizard end to end. It opens browsers and waits for a person, so only the team can.
+- [x] Before pushing, it checks every commit for memory-tool blocks and anything that looks like a secret, and checks that no scratch files or tool folders are tracked.
 
 ## Comments
 
 Closed by "Add the pre-publish wizard". The user approved the eight stages and chose to commit the script. As the wizard skill directs, it was traced statically rather than run end to end. Its stage-1 checks were run read-only against the repository and all pass, including with the wizard itself tracked.
+
+Reopened after the final code review. The first criterion had been ticked although the wizard was only traced, so it is now split: the traced part is done, and the end-to-end run is the team's. The memory-block check searched only the working tree, while pushing main publishes its history; it now searches every commit, and fails on four early commits whose AGENTS.md held a block reading only "No previous sessions found". Removing it means rewriting main's history, which is the user's decision. The wizard no longer repeats the video's length or the README's exact link line.
