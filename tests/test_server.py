@@ -1,19 +1,25 @@
+import json
 import unittest
 from io import BytesIO
 
 from app.server import Application
 
 
+def post_environ(path, payload, revision, **headers):
+    """The WSGI environment of a JSON POST from the page, as the server receives it."""
+    body = json.dumps(payload).encode()
+    return {"REQUEST_METHOD": "POST", "PATH_INFO": path, "HTTP_HOST": "localhost",
+            "CONTENT_TYPE": "application/json", "CONTENT_LENGTH": str(len(body)),
+            "HTTP_IF_MATCH": revision, "wsgi.input": BytesIO(body), **headers}
+
+
 class HttpBoundaryTests(unittest.TestCase):
     def test_cross_origin_write_never_reaches_store(self):
         app = Application(None)
         response = []
-        body = app({
-            'REQUEST_METHOD': 'POST', 'PATH_INFO': '/api/reset',
-            'HTTP_ORIGIN': 'https://elsewhere.example', 'HTTP_HOST': 'localhost:8080',
-            'wsgi.input': BytesIO(b'{}'), 'CONTENT_TYPE': 'application/json',
-            'CONTENT_LENGTH': '2',
-        }, lambda status, headers: response.append(status))
+        body = app(post_environ("/api/reset", {}, None, HTTP_ORIGIN="https://elsewhere.example",
+                                HTTP_HOST="localhost:8080"),
+                   lambda status, headers: response.append(status))
         self.assertEqual(response, ['403 Forbidden'])
         self.assertIn(b'error', b''.join(body))
 
@@ -60,18 +66,13 @@ class DemoSessionTests(unittest.TestCase):
         from app.server import working_store
         from pathlib import Path
         from tempfile import TemporaryDirectory
-        import json
 
         with TemporaryDirectory() as directory, working_store(Path(directory) / "family.rl") as session:
             app = Application(session)
-            base = {"PATH_INFO": "/api/state", "REQUEST_METHOD": "GET", "HTTP_HOST": "localhost"}
-            _, state, _ = app.dispatch(base)
+            _, state, _ = app.dispatch({"PATH_INFO": "/api/state", "REQUEST_METHOD": "GET", "HTTP_HOST": "localhost"})
             original = dict(id="medicare-claims", person="elena", status="revoked", end="2027-12-31", open_ended=False)
             for update, expected in [(original, 200), (dict(original, status="active", end="2026-12-31"), 412)]:
-                body = json.dumps(update).encode()
-                status, _, _ = app.dispatch(dict(base, PATH_INFO="/api/record", REQUEST_METHOD="POST",
-                    CONTENT_TYPE="application/json", CONTENT_LENGTH=str(len(body)),
-                    HTTP_IF_MATCH=state["revision"], **{"wsgi.input": BytesIO(body)}))
+                status, _, _ = app.dispatch(post_environ("/api/record", update, state["revision"]))
                 self.assertEqual(status, expected)
             record = next(r for r in session.store.state()["records"] if r["id"] == "medicare-claims")
             self.assertEqual(record["status"], "revoked")
@@ -80,18 +81,13 @@ class DemoSessionTests(unittest.TestCase):
         from app.server import working_store
         from pathlib import Path
         from tempfile import TemporaryDirectory
-        import json
 
         with TemporaryDirectory() as directory, working_store(Path(directory) / "family.rl") as session:
             app = Application(session)
-            base = {"PATH_INFO": "/api/state", "REQUEST_METHOD": "GET", "HTTP_HOST": "localhost"}
-            _, state, _ = app.dispatch(base)
+            _, state, _ = app.dispatch({"PATH_INFO": "/api/state", "REQUEST_METHOD": "GET", "HTTP_HOST": "localhost"})
 
             def post(update):
-                body = json.dumps(update).encode()
-                return app.dispatch(dict(base, PATH_INFO="/api/record", REQUEST_METHOD="POST",
-                    CONTENT_TYPE="application/json", CONTENT_LENGTH=str(len(body)),
-                    HTTP_IF_MATCH=state["revision"], **{"wsgi.input": BytesIO(body)}))
+                return app.dispatch(post_environ("/api/record", update, state["revision"]))
 
             update = dict(id="medicare-claims", person="elena", status="active", end=None, open_ended=False)
             self.assertEqual(post(update)[0], 400)
@@ -103,15 +99,9 @@ class DemoSessionTests(unittest.TestCase):
 
 class HttpErrorTests(unittest.TestCase):
     def post(self, session, path, payload):
-        import json
-
         app = Application(session)
-        body = json.dumps(payload).encode()
         statuses = []
-        result = app({"REQUEST_METHOD": "POST", "PATH_INFO": path, "HTTP_HOST": "localhost",
-                      "HTTP_IF_MATCH": app.revision, "CONTENT_TYPE": "application/json",
-                      "CONTENT_LENGTH": str(len(body)), "wsgi.input": BytesIO(body)},
-                     lambda status, headers: statuses.append(status))
+        result = app(post_environ(path, payload, app.revision), lambda status, headers: statuses.append(status))
         return statuses[0], json.loads(b"".join(result))
 
     def test_unexpected_failure_is_a_server_error(self):
