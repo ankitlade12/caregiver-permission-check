@@ -3,10 +3,10 @@
 WITH '2026-11-30' AS day
 MATCH (subject:Person {subject: true})
 MATCH (t:Task)-[:AT]->(ag:Agency),
-      (t)-[:REQUIRES]->(a:Authority)-[:CITES {primary: true}]->(s:Source),
+      (t)-[:REQUIRES]->(a:Authority),
       (a)-[given:GRANTED_BY]->(grantor)
 OPTIONAL MATCH (a)<-[:GRANTS]-(r:Record)-[:NAMES]->(p:Person)
-WITH day,subject,t,ag,a,s,given,grantor,r,p, CASE
+WITH day,subject,t,ag,a,given,grantor,r,p, CASE
   WHEN r IS NULL THEN 'missing'
   WHEN p.subject = true THEN 'subject'
   WHEN r.status = 'revoked' THEN 'revoked'
@@ -30,17 +30,17 @@ WITH day,subject,t,ag,a,s,given,grantor,r,p, CASE
   WHEN r.status = 'active' AND p.available = true THEN 'valid'
   ELSE 'unclear'
 END AS finding
-WITH day,subject,t,ag,a,s,given,grantor,r,p,finding, CASE
+WITH day,subject,t,ag,a,given,grantor,r,p,finding, CASE
   WHEN finding = 'valid' THEN 'covered'
   WHEN finding IN ['ended','dates','unclear','qualification','bundle','order'] THEN 'check'
   ELSE 'gap' END AS record_status
-WITH day,subject,t,ag,a,s,given,grantor, collect({record:r.id,title:r.name,person:p.name,person_id:p.id,
+WITH day,subject,t,ag,a,given,grantor, collect({record:r.id,title:r.name,person:p.name,person_id:p.id,
      start:r.valid_from,end_date:r.valid_to,duration:r.duration,details:r.details,matter:r.matter,period:r.period,
      record_status:record_status,
      finding:finding}) AS findings,
      count(DISTINCT CASE WHEN r.status = 'active' AND r.valid_from <= day
         AND (r.valid_to IS NULL OR r.valid_to >= day) THEN r.id END) AS current_versions
-WITH day,subject,t,ag,a,s,given,grantor,findings,('one-on-file' IN a.checks AND current_versions > 1
+WITH day,subject,t,ag,a,given,grantor,findings,('one-on-file' IN a.checks AND current_versions > 1
      AND any(f IN findings WHERE f.record_status <> 'gap')) AS conflict
 RETURN t.id AS id,t.name AS title,ag.name AS agency,CASE WHEN t.planning THEN 'planning'
             WHEN t.applies_when IS NULL OR t.applies_when = subject.capacity THEN 'current'
