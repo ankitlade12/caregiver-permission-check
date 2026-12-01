@@ -62,7 +62,7 @@ Every task that is not covered also shows:
 - **Next step:** what to ask the agency.
 - **Near-miss**, when one applies: a record the family might mistake for the one needed. Elena's SSA advance designation looks like permission to manage Frank's payments, but SSA must still appoint a payee.
 
-**Why?** opens the full path for any task, from the task to its sources. It marks the record where the chain breaks, and every record in it has an **Edit this record** button.
+**Why?** opens the full path for any task, from the task to its sources. It marks the record where the chain breaks, and each record that grants the task's permission has an **Edit this record** button.
 
 ## Try the family handoff
 
@@ -110,11 +110,11 @@ The **coverage query**, [graph/queries.cypher](graph/queries.cypher), makes ever
 
 The Python store, [app/store.py](app/store.py), only turns those findings into sentences. The page, and `inspect`, show what the store returns. The [near-miss query](graph/near_miss.cypher) finds commonly confused permission pairs, such as the SSA designation and the SSA appointment. The store shows one only on a task with no coverage, and only for a record that would otherwise be valid.
 
-The [seed](graph/seed.cypher) builds the shipped graph from scratch: four agencies, the family, ten tasks with their rules and sources, and the family's records. `data/family.rl` is the seed's output, committed so the app needs no build step. To change a rule, edit the seed, rebuild the shipped graph and commit both files. A test fails whenever the two disagree.
+The [seed](graph/seed.cypher) builds the shipped graph from scratch: four agencies, the family, ten tasks with their rules and sources, and the family's records. `data/family.rl` is the seed's output, committed so the app needs no build step. To change a rule, edit the seed, rebuild the shipped graph with the commands below, and commit both files. A test fails whenever the two disagree.
 
 The store refuses to open a graph missing the rule data the query relies on, and names what is missing. [GLOSSARY.md](GLOSSARY.md) defines the terms, and [docs/adr/0001](docs/adr/0001-rules-live-in-the-graph.md) records why the rules live in the graph.
 
-Rebuild a store from the seed and run the tests:
+Rebuild a store from the seed, inspect it and run the tests:
 
 ```sh
 store="$(mktemp -d)/rebuilt.rl"
@@ -123,7 +123,14 @@ store="$(mktemp -d)/rebuilt.rl"
 .venv/bin/python -m unittest discover -s tests -v
 ```
 
-`seed` refuses to overwrite an existing file, so each rebuild uses a new temporary path. The tests run offline in under a second and need no model, key or network.
+`seed` refuses to overwrite an existing file, so each rebuild uses a new temporary path. After changing the seed, stop the app, make that rebuild the shipped graph and refresh your working copy, then run the tests again:
+
+```sh
+mv "$store" data/family.rl
+.venv/bin/python -m app.server reset
+```
+
+The tests run offline in under a second and need no model, key or network.
 
 ## Tools and authorship
 
