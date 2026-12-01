@@ -270,6 +270,14 @@ stage "Create the public GitHub repository"
 if git remote get-url origin >/dev/null 2>&1; then
   REPO_URL=$(git remote get-url origin)
   note "This repository already has a remote: $REPO_URL"
+  if command -v gh >/dev/null 2>&1 && [[ "$(gh repo view --json visibility --jq .visibility 2>/dev/null)" == PRIVATE ]]; then
+    say "It is private, and judges can see only public repositories."
+    if confirm "Make $REPO_URL public now?"; then
+      gh repo edit --visibility public --accept-visibility-change-consequences
+    else
+      warn "Stopping: a private repository cannot be judged."; exit 1
+    fi
+  fi
 elif command -v gh >/dev/null 2>&1 && gh auth status --hostname github.com >/dev/null 2>&1; then
   say "This creates a PUBLIC repository on github.com under your account."
   ask REPO_NAME "Repository name (Enter for caregiver-permission-check):" || true

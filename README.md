@@ -142,4 +142,4 @@ Browser checks use Playwright. The video is screen captures of the running app w
 
 ## Publishing
 
-[scripts/publish.sh](scripts/publish.sh) walks the team through publishing the entry. It checks what would become public, fast-forwards main, creates the public repository with the `relate` topic, links the uploaded video, and gives the Devpost details. It asks before every step that publishes anything.
+[scripts/publish.sh](scripts/publish.sh) walks the team through publishing the entry. It checks what would become public, fast-forwards main, creates the public repository with the `relate` topic or makes an existing private one public, links the uploaded video, and gives the Devpost details. It asks before every step that publishes anything.
