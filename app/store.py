@@ -178,6 +178,23 @@ def near_miss(names, records, match):
             "records": records, "source": {"title": match["source"], "url": match["url"]}}
 
 
+def duration_after_edit(record, end, open_ended):
+    """The record's duration once an edit sets this end date, or why the edit cannot be saved."""
+    if end and open_ended:
+        raise ValueError("Enter an end date or confirm the record has none, not both.")
+    if end and not record["time_limited"]:
+        raise ValueError("This kind of record has no time-based end date.")
+    if end and record["start"] and end < record["start"]:
+        raise ValueError("The end date must be on or after the start date.")
+    if end:
+        return "dated"
+    if open_ended:
+        return "open"
+    if record["duration"] == "dated":
+        raise ValueError("Enter the end date, or confirm the record grants permission with no end date.")
+    return record["duration"]
+
+
 class Store:
     def __init__(self, path):
         path = Path(path)
@@ -247,18 +264,7 @@ class Store:
             raise ValueError("Choose an existing record and a named caregiver.")
         if len(rows) != 1:
             raise ValueError("This editor handles records with one named recipient.")
-        if end and not rows[0]["time_limited"]:
-            raise ValueError("This kind of record has no time-based end date.")
-        if end and rows[0]["start"] and end < rows[0]["start"]:
-            raise ValueError("The end date must be on or after the start date.")
-        if end:
-            params["duration"] = "dated"
-        elif open_ended:
-            params["duration"] = "open"
-        elif rows[0]["duration"] == "dated":
-            raise ValueError("Enter the end date, or confirm the record grants permission with no end date.")
-        else:
-            params["duration"] = rows[0]["duration"]
+        params["duration"] = duration_after_edit(rows[0], end, open_ended)
         self._db.execute("""
             MATCH (r:Record {id:$id})-[old:NAMES]->(prior:Person), (p:Person {id:$person})
             DELETE old

@@ -131,10 +131,12 @@ class HttpErrorTests(unittest.TestCase):
         from tempfile import TemporaryDirectory
 
         with TemporaryDirectory() as directory, working_store(Path(directory) / "family.rl") as session:
+            record = {"id": "medicare-claims", "person": "elena", "status": "active", "end": None, "open_ended": False}
             for path, payload in (("/api/availability", {"id": "maya", "available": "false"}),
-                                  ("/api/record", {"id": "medicare-claims", "person": "elena", "status": "active",
-                                                   "end": 20271231, "open_ended": False})):
-                with self.subTest(path=path):
+                                  ("/api/record", dict(record, end=20271231)),
+                                  ("/api/record", dict(record, status=["active"])),
+                                  ("/api/record", dict(record, open_ended="false"))):
+                with self.subTest(payload=payload):
                     status, body = self.post(session, path, payload)
                     self.assertEqual(status, "400 Bad Request")
                     self.assertTrue(body["error"])

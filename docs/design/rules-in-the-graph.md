@@ -109,6 +109,7 @@ A contract test at the store seam lists every field the page reads, so a payload
   - An end date means the record's duration is `dated`.
   - No end date with `open_ended` true means `open`.
   - No end date with `open_ended` false keeps an `open` or `unknown` duration, and is refused when the record is currently `dated`.
+  - An end date with `open_ended` true is refused, because the two contradict each other.
 - Values are validated in one place, the store's public methods, which the server, the command line and the tests all call. The server checks only the shape of the request: a JSON object of the expected size with exactly the expected keys. The server reports only `ValueError` as a bad request, so a programming error comes back as a server error instead of looking like the user's mistake.
 
 ## Sources

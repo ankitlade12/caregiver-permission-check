@@ -161,6 +161,12 @@ class RuleTests(unittest.TestCase):
                 self.store.edit("medicare-claims", person, status, end)
             self.assertEqual(before, self.record("medicare-claims"))
 
+    def test_an_end_date_cannot_also_be_confirmed_open_ended(self):
+        before = self.record("medicare-claims")
+        with self.assertRaises(ValueError):
+            self.store.edit("medicare-claims", "elena", "active", "2027-01-01", open_ended=True)
+        self.assertEqual(before, self.record("medicare-claims"))
+
     def test_all_rules_have_evidence_and_sources(self):
         state = self.store.state()
         self.assertEqual(state["day"], "2026-11-30")
