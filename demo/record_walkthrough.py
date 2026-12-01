@@ -34,30 +34,35 @@ INK, BAND_COLOR, PAPER = "#203632", "#173129", "#fffcf4"
 
 SCENES = [
     {
+        "action": "start",
         "caption": "Who can step in for Frank?",
         "narration": "Before your family needs backup, find out which tasks each person has documented "
                      "permission to handle. This is Frank's care binder: ten federal tasks across four "
                      "agencies. All eight current tasks are covered in your records.",
     },
     {
+        "action": "maya_away",
         "caption": "Maya is away. Two payment tasks lose coverage.",
         "narration": "Maya, the usual caregiver, is away. Social Security and VA payments change to "
-                     "no one in your records, and each row says why: only the agency can appoint someone. "
+                     "no one in your records, and each one says why: only the agency can appoint someone. "
                      "The Medicare call stays covered through Elena.",
     },
     {
+        "action": "why_path",
         "caption": "Why? traces the graph path and marks where it breaks.",
         "narration": "Why traces the path in the graph: the task, the permission it requires, and Maya's "
                      "payee notice, where the chain breaks. Elena's advance designation is a near miss. "
-                     "It is a preference, not an appointment. Every step links its official source.",
+                     "It is a preference, not an appointment. The last step links the official sources.",
     },
     {
+        "action": "edit_medicare",
         "caption": "End Elena’s Medicare authorization on November 23.",
-        "narration": "Now edit Elena's Medicare authorization from its own row. End it on November 23, "
+        "narration": "Now edit Elena's Medicare authorization from its Why panel. End it on November 23, "
                      "before the evaluation day. The call changes to check with Medicare. "
                      "Social Security does not move.",
     },
     {
+        "action": "read_store",
         "caption": "The same Cypher query, run straight against the edited Relate file.",
         "narration": "Stop the app and run the same Cypher query straight against the edited Relate file. "
                      "The statuses match the page. Before your family needs backup, find out who can act.",
@@ -180,8 +185,10 @@ def record(browser, url, clips, work, stop_server, store):
                                 capture_output=True, text=True).stdout
         page.set_content(query_card(json.loads(output), store.name))
 
-    for number, act in enumerate([lambda: None, maya_away, why_path, edit_medicare, read_store]):
-        scene(number, act)
+    actions = {"start": lambda: None, "maya_away": maya_away, "why_path": why_path,
+               "edit_medicare": edit_medicare, "read_store": read_store}
+    for number, planned in enumerate(SCENES):
+        scene(number, actions[planned["action"]])
     total = time.monotonic() - page_created
     video = page.video.path()
     context.close()

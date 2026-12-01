@@ -142,15 +142,15 @@ When the near miss query returns a result, the task also shows one line explaini
 
 ## Demo script
 
-The video runs 90 seconds and shows one change producing two different answers, then a second change flipping one of them.
+The video runs 66 seconds and shows one change producing two different answers, then a second change flipping one of them.
 
 The fictional family: Frank, a veteran in his eighties; Maya, his daughter and usual caregiver, who is his appointed Social Security payee; Elena, his other daughter, who is named on his Medicare authorization and as a preferred future payee.
 
-1. **0:00 to 0:15.** State the problem in one line. Show the ten tasks, all covered while Maya is available.
-2. **0:15 to 0:40.** Mark Maya unavailable. The Medicare call stays covered through Elena. The Social Security payment changes to "No available appointed payee in your records", with the near miss line about Elena's advance designation.
-3. **0:40 to 1:00.** Open Why? on the Social Security task. Show the path and the SSA source.
-4. **1:00 to 1:15.** Change the end date on Elena's Medicare authorization to last week. That task changes to "Check with Medicare". Social Security does not move.
-5. **1:15 to 1:30.** Run the same query from the Relate command line against the store in the repository. Close on the pitch.
+1. **0:00 to 0:14.** State the problem in one line. Show the ten tasks, with all eight current tasks covered while Maya is available.
+2. **0:14 to 0:28.** Mark Maya unavailable. The Medicare call stays covered through Elena. Social Security and VA payments change to "No one in your records", each tagged with the only agency that can appoint someone, and the Social Security task gains the near-miss line about Elena's advance designation.
+3. **0:28 to 0:43.** Open Why? on the Social Security task. Show the path, the record where it breaks, the near-miss and the SSA source.
+4. **0:43 to 0:55.** From the Medicare task's Why? panel, end Elena's authorization on November 23, a week before the evaluation day. That task changes to "Check with Medicare". Social Security does not move.
+5. **0:55 to 1:06.** Stop the app and run the same query against the edited store through the Relate Python binding. Close on the pitch.
 
 Write the script and record a rough cut before the build is finished. Upload to YouTube as public or unlisted so judges need no login.
 
