@@ -194,7 +194,7 @@ The judges' gallery has no entry in this space. The closest is VisitFallback, wh
 The concept complies with the [official rules](https://relate.devpost.com/rules). Status on November 30, 2026: the repository covers the checked items. The rest need the team.
 
 - [x] Project started on or after November 11, 2026. Ours starts November 30. Disclose any reused code or libraries.
-- [ ] Public GitHub repository with the topic `relate`, kept public and tagged through the winner announcement on December 17.
+- [ ] Public GitHub repository with the topic `relate`, kept public and tagged through the winner announcement on December 17. The repository is on GitHub, private for now and tagged; the publish wizard makes it public.
 - [x] README covering the use case, how and why we use Relate, the storage mode, setup steps and where the data lives.
 - [x] A persistent Relate store in the repository that judges can inspect.
 - [x] Working code with Relate actually running.
