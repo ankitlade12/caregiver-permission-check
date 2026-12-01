@@ -149,7 +149,7 @@ Each step writes failing tests first, then makes the smallest change that passes
    - With Elena unavailable, the Medicare claims call carries `sign-now`.
    - With the incapacity packet revoked, the IRS incapacity row carries `signed-before`.
    - Setting Frank's capacity to `incapacity` swaps which IRS row is current.
-   - The command-line inspect output carries the same who-can-grant sentence.
+   - The command-line inspect output carries the same who-can-grant sentence. The walkthrough test already covers this, because it requires the inspect output to equal the page's state, so no separate test was written.
 2. Seed: add `GRANTED_BY`, `Person.capacity`, `Task.planning` and `Task.applies_when`. Remove `origin`, `Task.kind`, `Task.scenario` and `Person.scenario`.
 3. Coverage query: work out `kind` and the who-can-grant code. Store: add the who-can-grant sentences. Page: show the who-can-grant sentence and next step on every gap and check.
 4. Rebuild the shipped store and run the agreement and walkthrough tests.
@@ -164,7 +164,7 @@ Each step writes failing tests first, then makes the smallest change that passes
    - Every source reaches the payload.
    - Unexpected errors return 500.
 2. Seed: add `checks`, `time_limited`, `conflict_note`, `rank`, multiple `CITES` with source nodes, and the pair's holder roles.
-3. Queries: replace the identifier checks and add the near-miss ordering. Store: delete the identifier checks, make `explain` and the near-miss pure functions, validate once, and catch only `ValueError`. Page: read `time_limited`, sources and the near-miss object, and delete the dead branches the review named:
+3. Queries: replace the identifier checks and add the near-miss ordering. Store: delete the identifier checks, make the presenter (`present`, formerly `explain`) and the near-miss pure functions of the query rows, because UB Mode keeps business logic out of the code that touches the store, validate once, and catch only `ValueError`. Page: read `time_limited`, sources and the near-miss object, and delete the dead branches the review named:
    - the "check" status label, which was always overridden;
    - the handler for a 409 response, which the server never sends;
    - the fallback that matched people by name;
