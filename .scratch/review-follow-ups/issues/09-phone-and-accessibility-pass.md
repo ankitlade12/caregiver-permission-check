@@ -19,3 +19,5 @@ Closed by the commit "Phone and accessibility pass". Focus order is kept deliber
 - overused-font: Helvetica Neue is the font the page always rendered, and Impeccable's Operate guidance allows familiar system fonts for app screens.
 
 Self-hosting Source Sans 3, the font the original stylesheet named, is an open option for the user.
+
+Correction, after the final code review: the 44px criterion was ticked while three kinds of source link still measured 16 to 39px on phones: the Why? source list, the near-miss source in Why?, and the near-miss source on the row. The commit "Give every source link a 44px target on phones" fixed them; a scripted check now finds no visible link or button under 44px at 390px wide.

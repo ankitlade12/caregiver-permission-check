@@ -79,7 +79,7 @@ function sourceList(sources) {
     const link = element("a", source.title);
     link.href = source.url;
     const item = element("li");
-    item.append(link, " · checked " + dateLabel(source.checked));
+    item.append(link, element("span", " · ", "separator"), element("span", "checked " + dateLabel(source.checked), "checked"));
     items.append(item);
   }
   return items;
