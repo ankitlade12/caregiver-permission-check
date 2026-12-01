@@ -23,7 +23,8 @@ function badgeText(task) {
 function coverageSummary() {
   const current = state.tasks.filter((task) => task.kind === "current");
   const count = current.filter((task) => task.status === "covered").length;
-  return {current, count, text: count + " of " + current.length + " current tasks covered in your records."};
+  const headline = count + " of " + current.length + " current tasks covered";
+  return {current, headline, text: headline + " in your records."};
 }
 
 function element(tag, text, className) {
@@ -33,7 +34,7 @@ function element(tag, text, className) {
   return node;
 }
 
-function phrase(tag, text, className) {
+function elementKeepingHyphens(tag, text, className) {
   const node = element(tag, undefined, className);
   for (const part of text.split(/(\S*\w-\w\S*)/)) {
     node.append(/\w-\w/.test(part) ? element("span", part, "nowrap") : part);
@@ -166,7 +167,7 @@ function renderTask(task, open, changedLabel) {
   article.setAttribute("aria-labelledby", "title-" + task.id);
   const top = element("div", undefined, "task-top");
   const heading = element("div");
-  const title = phrase("h4", task.title);
+  const title = elementKeepingHyphens("h4", task.title);
   title.id = "title-" + task.id;
   heading.append(title);
   if (kindLabels[task.kind]) heading.append(element("span", kindLabels[task.kind], "kind"));
@@ -186,7 +187,7 @@ function renderTask(task, open, changedLabel) {
     article.append(nearMiss);
   }
   if (task.status !== "covered") {
-    const next = phrase("p", " " + task.next_step, "reason next-step");
+    const next = elementKeepingHyphens("p", " " + task.next_step, "reason next-step");
     next.prepend(element("strong", "Next step:"));
     article.append(next);
   }
@@ -227,16 +228,13 @@ function renderTasks() {
     groups.get(task.agency).append(renderTask(task, Boolean(openPanel && !openPanel.hidden), changedFrom.get(task.id)));
   }
   byId("task-list").replaceChildren(...groups.values());
-  const {current, count} = coverageSummary();
+  const {current, headline} = coverageSummary();
   const coverage = byId("coverage");
-  coverage.replaceChildren(
-    element("strong", count + " of " + current.length + " current tasks covered"),
-    document.createTextNode(" in your records."),
-  );
+  coverage.replaceChildren(element("strong", headline), " in your records.");
   const uncovered = current.filter((task) => task.status !== "covered");
   if (uncovered.length) coverage.append(" Not covered: ");
   uncovered.forEach((task, index) => {
-    const link = phrase("a", task.title);
+    const link = elementKeepingHyphens("a", task.title);
     link.href = "#task-" + task.id;
     link.addEventListener("click", (event) => {
       event.preventDefault();
