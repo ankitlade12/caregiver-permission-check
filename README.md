@@ -4,7 +4,7 @@ When Maya is away, can her sister Elena call Medicare for their father, Frank? C
 
 Frank, Maya, Elena and every record are fictional. The app applies each agency's published rule to the family's own records. It is legal information, not legal advice: confirm individual circumstances with the agency. The demo judges every date against a fixed day, **November 30, 2026**, so the walkthrough always gives the same answers.
 
-## Why Relate
+## How it uses Relate
 
 [Relate](https://github.com/relatedb/relate) is an embedded graph database that runs Cypher queries. The answer to "who can do this task?" is a path:
 
@@ -19,7 +19,7 @@ Relate stores that path as nodes and relationships and checks it in one query. M
 
 The rules are data in the graph too: each permission carries its own checks, time limit and sources. You can query them in Relate without reading any application code. The app has no LLM, needs no API key, and always gives the same answer for the same records.
 
-**Storage mode: a single file.** Relate keeps the whole graph in one `.rl` file. The app ships its starting graph as `data/family.rl`, so anyone can open exactly the store the app uses.
+**Storage mode: a single file.** Relate keeps the whole graph in one `.rl` file, and the repository ships it as `data/family.rl`, so anyone can open exactly the store the app uses, with no build or import step. The app saves edits to a working copy of that file, so they survive restarts, and **Reset demo** just copies the shipped file back.
 
 ## Run locally
 

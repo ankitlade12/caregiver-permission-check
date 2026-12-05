@@ -374,7 +374,7 @@ step "Sign in, join the hackathon if you haven't yet, and start your submission.
 say "Fill in the form with:"
 note "Repository: $REPO_URL"
 note "Video: $VIDEO_URL"
-note "What it does: the README's 'Why Relate' and 'What the page shows' sections"
+note "What it does: the README's 'How it uses Relate' and 'What the page shows' sections"
 note "Built with: Relate (Python binding 1.4.0), Python, HTML, CSS, JavaScript"
 note "AI and tools statement: the README's 'Tools and authorship' section"
 step "Submit, then watch for Devpost's confirmation email."
