@@ -130,7 +130,7 @@ mv "$store" data/family.rl
 .venv/bin/python -m app.server reset
 ```
 
-The tests run offline in under a second and need no model, key or network.
+The tests run offline in under two seconds and need no model, key or network.
 
 ## Tools and authorship
 
