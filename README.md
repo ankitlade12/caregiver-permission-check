@@ -4,11 +4,11 @@
 [![Release v0.1.0](https://img.shields.io/badge/Release-v0.1.0-2ea44f)](https://github.com/ankitlade12/caregiver-permission-check/releases/tag/v0.1.0)
 [![Relate 1.4.0 · single file](https://img.shields.io/badge/Relate-1.4.0_%C2%B7_single_file-0d2a4a)](https://github.com/relatedb/relate)
 [![Python 3.11](https://img.shields.io/badge/Python-3.11-3776AB?logo=python&logoColor=white)](requirements.txt)
-[![Demo video](https://img.shields.io/badge/Demo_video-66_s-c4302b)](https://github.com/ankitlade12/caregiver-permission-check/releases/download/v0.1.0/walkthrough.mp4)
+[![Demo video on YouTube](https://img.shields.io/badge/Demo_video-YouTube-FF0000?logo=youtube&logoColor=white)](https://youtu.be/ayK32CUCd0E)
 
 Before your family needs a backup, find out who can take over a parent's Medicare, Social Security, VA and IRS tasks: a Relate graph checks the family's records against each agency's own rules, and every answer shows the path it followed.
 
-**Demo video:** [walkthrough.mp4, 66 s](https://github.com/ankitlade12/caregiver-permission-check/releases/download/v0.1.0/walkthrough.mp4) · **The graph:** [`data/family.rl`](data/family.rl) · **Run it:** [three commands](#setup-and-run)
+**Demo video:** [youtu.be/ayK32CUCd0E](https://youtu.be/ayK32CUCd0E) · **The graph:** [`data/family.rl`](data/family.rl) · **Run it:** [three commands](#setup-and-run)
 
 <picture>
   <source media="(prefers-color-scheme: dark)" srcset="https://github.com/ankitlade12/caregiver-permission-check/releases/download/v0.1.0/architecture-dark.png">
